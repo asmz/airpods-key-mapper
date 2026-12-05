@@ -1,0 +1,122 @@
+# AirPods Key Mapper
+
+[English](README.md) | 日本語
+
+AirPods を押したときに、指定したキーボードショートカット（`→` や `⌘D` など）を送る macOS のメニューバーアプリです。オンライン会議のミュート切り替えやスライド送りに使えます。
+
+送るキーは前面のアプリごとに変えられます。たとえば Google Meet が前面にあるときは `⌘D` を送り、それ以外のときは別のミュート用ショートカットを送る、といった設定ができます。
+
+画面は英語と日本語に対応し、macOS の言語設定に従って切り替わります。
+
+## 動作環境
+
+- macOS 14.2 以降（macOS 26 で動作確認）
+- Xcode 26 以降（Swift 6 と、アプリアイコンの変換に使う `actool`）
+- [mise](https://mise.jdx.dev/)（タスクランナー）
+- 管理者ユーザーのアカウント
+  - 通話中の押下はシステムログから検出します。macOS はシステムログの読み取りを管理者ユーザーにしか許可していません。
+
+## ビルドと実行
+
+```sh
+mise run test          # ユニットテストを実行
+mise run start         # build/AirPodsKeyMapper.app をビルドして起動
+mise run install-app   # /Applications にコピーして起動
+mise run log           # アプリのログ（OSLog）をターミナルにリアルタイム表示
+mise run version       # バージョンを表示（version:set / version:bump もあります）
+mise tasks             # タスクの一覧を表示
+```
+
+- 実行ファイルは Swift Package Manager でビルドし、`scripts/build-app.sh` で `.app` に組み立てます。
+- アプリにはアドホック署名を付けます。
+- 「ログイン時に起動」を使う場合は、`mise run install-app` で /Applications にインストールしたアプリを使ってください。
+
+### VS Code でのデバッグ
+
+[Swift 拡張機能](https://marketplace.visualstudio.com/items?itemName=swiftlang.swift-vscode)をインストールし、「実行とデバッグ」から「Debug AirPodsKeyMapper.app」を実行します。デバッグ構成でアプリをビルドして通常のアプリとして起動し、そこにデバッガーをアタッチします。そのため、アプリバンドルの内容（翻訳、保存済みの設定）と、このアプリ自身のアクセシビリティの許可がそのまま使われます。
+
+## 権限
+
+| 権限 | 用途 | 必須 |
+|---|---|---|
+| アクセシビリティ | 割り当てたキーの送出（`CGEvent.post`） | はい |
+| マイク | 通話中に AirPods を押したときに表示される「AirPods でマイクをコントロールできません」という通知の抑制 | いいえ |
+
+- 起動時に求めるのはアクセシビリティの許可だけです。
+- マイクの許可は、権限の画面（「設定…」→「権限を確認…」）から付けられます。許可しなくてもキーは送られ、通知が表示されるだけです。マイク入力を開くのは通話中だけで、音声の記録や送信は行いません。
+
+> アドホック署名はビルドのたびに変わるため、ビルドし直すと権限が無効になります。システム設定の一覧から AirPods Key Mapper を「−」で削除し、もう一度許可してください。
+
+## 使い方
+
+アプリの起動中は、AirPods を押すたびにキーに変換します。AirPods で音楽を操作したいときは、アプリを終了してください。
+
+メニューバーのアイコンから「設定…」を開きます。
+
+1. 「既定」の横の「記録」を押し、送りたいキーを押します。修飾キーも使えます。Esc で取り消せます。初期値は `→` です。
+2. 「アプリごとの割り当て」で「+」を押してアプリを選ぶと、そのアプリが前面にあるときに別のキーを送れます。キーを記録していないアプリには、既定のキーを使います。
+3. 「ログを開く…」で、直近 100 件の押下と送ったキーを確認できます。
+
+### 例: Google Meet と WorkAdventure
+
+| 割り当て | キー | 効果 |
+|---|---|---|
+| 既定 | `⌥⇧⌘M` | WorkAdventure のデスクトップアプリでミュートを切り替える。グローバルショートカットのため、どのアプリが前面にあっても有効 |
+| Google Meet（PWA） | `⌘D` | Google Meet でミュートを切り替える |
+
+- Google Meet は、Chrome の「ページをアプリとしてインストール」で PWA としてインストールしてください。PWA は Chrome とは別のアプリとして登録されます。
+- Chrome 自体に `⌘D` を割り当てると、Meet 以外のタブではページがブックマークに登録されます。
+- Meet の `⌘D` は、Meet のウィンドウが前面にあるときだけ有効です。
+
+## 仕組み
+
+### 通常時
+
+- AirPods の押下は CGEventTap（NX_SYSDEFINED イベント）を通りません。MediaRemote が Now Playing のアプリに直接届けます。
+- そこでこのアプリは Now Playing のアプリになり、`MPRemoteCommandCenter` で再生・一時停止のコマンドを受け取って、割り当てたキーを送ります。
+- Now Playing になるために、起動時に 0.5 秒だけ無音を再生し、その後は一時停止の状態を保ちます。
+- キーボードの再生・一時停止キーも同じように変換します。
+
+### 通話中
+
+他のアプリがマイクを使用している間、AirPods の押下はマイクのミュート操作として扱われ、Now Playing のアプリには届きません。macOS はこの操作を録音中のアプリに渡すため、結果はそのアプリによって変わります。
+
+| 録音中のアプリ | macOS の動作 | このアプリの動作 |
+|---|---|---|
+| 入力ミュートの API に対応したアプリ（Zoom など） | アプリが自身でミュートを切り替える | 何も送らない |
+| 対応していないアプリ（Google Meet（Chrome）、WorkAdventure など） | 切り替えに失敗し、拒否音が鳴る | 割り当てたキーを送る |
+
+- 押下は `log stream` で検出します。bluetoothd の「Received Software Mute」が押下を、audioaccessoryd の「toggleInputMute returned with error:」が結果を示します。
+- 0.3 秒以内に結果がログに記録されなければ、そのままキーを送ります。
+- マイクの許可がある場合は、通話中にマイク入力を開いて入力ミュートのハンドラを登録し、通知を抑制します。
+
+## 制限事項
+
+- 別のプレーヤー（ミュージックや Spotify など）で再生を始めると Now Playing がそちらに移り、メニューの「AirPods の操作を取り戻す」を選ぶまで、AirPods の押下はそのプレーヤーに届きます。macOS にはどのアプリが Now Playing かを知る公開された手段がないため、アプリ側では検出できません。通話中の押下は影響を受けません。
+- 扱うのは 1 回押しだけです。アプリの起動中、2 回押しと 3 回押しには何も反応しません。
+  - 通話中の 2 回押しは、AirPods から「通話を終了」（HFP の `AT+CHUP`）として送られます。
+- Google Meet や WorkAdventure の通話中に AirPods を押したときに鳴る拒否音は、抑制できません。
+- 通話中の検出は、システムログの文言に依存しています。macOS のアップデートで文言が変わると、通話中の押下を変換できなくなる可能性があります。
+- アプリをサンドボックス化できないため、Mac App Store では配布できません。
+
+## プロジェクトの構成
+
+| パス | 内容 |
+|---|---|
+| `Sources/KeyMapperCore/` | プラットフォームに依存しない、ユニットテスト済みのロジック。`Settings`（既定のキーとアプリごとのキー）、`PressDecider`（重複の除外と送るキーの決定）、`MuteLogLine` / `InCallPressMatcher`（通話中のログの読み取りと、押下と結果の対応付け）、`KeyComboFormatter`（キーの表示名） |
+| `Sources/AirPodsKeyMapper/NowPlayingController.swift` | Now Playing への登録と、リモートコマンドの受信 |
+| `Sources/AirPodsKeyMapper/MuteGestureMonitor.swift` | 他のアプリのマイク使用の検出と、通知を抑制するためのマイク入力 |
+| `Sources/AirPodsKeyMapper/BluetoothMuteLogWatcher.swift` | 通話中の押下を検出する `log stream` の実行と、結果待ちのタイムアウト |
+| `Sources/AirPodsKeyMapper/KeySender.swift` | `CGEvent.post` によるキーの送出（矢印キーには NumericPad / Fn のフラグを付ける） |
+| `Sources/AirPodsKeyMapper/AppModel.swift` | アプリの状態と各処理の連携、権限の確認、ログイン時の起動 |
+| `Sources/AirPodsKeyMapper/UI/` | メニューバー、設定・ログ・権限の画面、メニューバーのアイコン |
+| `Resources/AppIcon.icon/` | Icon Composer 形式のアプリアイコン。絵柄のレイヤーは `scripts/make-icon.swift`（`mise run icon`）で生成 |
+| `Resources/*.lproj/` | 翻訳ファイル（元の言語は英語。日本語は `ja.lproj`） |
+
+## 謝辞
+
+- [vinimlo/meetpods](https://github.com/vinimlo/meetpods)：システムログから通話中の押下を検出する方法を参考にしました。
+
+## ライセンス
+
+MIT。詳しくは [LICENSE](LICENSE) を参照してください。

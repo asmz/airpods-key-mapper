@@ -1,0 +1,57 @@
+# Development tasks. Run `mise tasks` to list them and `mise run <task>` to run one.
+
+[tasks.build]
+description = "Build the debug binary"
+run = "swift build"
+
+[tasks.test]
+description = "Run unit tests"
+run = "swift test"
+
+[tasks.app]
+description = "Build build/AirPodsKeyMapper.app (ad-hoc signed)"
+run = "scripts/build-app.sh"
+
+[tasks.version]
+description = "Print the app version"
+run = "scripts/version.sh"
+
+[tasks."version:set"]
+description = "Set the app version (e.g. 1.2.0 or v1.2.0)"
+usage = 'arg "<version>" help="MAJOR.MINOR.PATCH, optionally with a leading v"'
+run = 'scripts/version.sh set {{usage.version}}'
+
+[tasks."version:bump"]
+description = "Increment the app version"
+usage = 'arg "<part>" help="Which part to increment" { choices "patch" "minor" "major" }'
+run = 'scripts/version.sh bump {{usage.part}}'
+
+[tasks.icon]
+description = "Regenerate the app icon's glyph layer (Resources/AppIcon.icon/Assets/keycap.png)"
+run = "swift scripts/make-icon.swift"
+
+[tasks.start]
+description = "Build the app and launch it"
+depends = ["app"]
+run = [
+  "pkill -x AirPodsKeyMapper || true",
+  "open build/AirPodsKeyMapper.app",
+]
+
+[tasks.install-app]
+description = "Copy the app to /Applications and launch it (use this copy with Launch at login)"
+depends = ["app"]
+run = [
+  "pkill -x AirPodsKeyMapper || true",
+  "rm -rf /Applications/AirPodsKeyMapper.app",
+  "cp -R build/AirPodsKeyMapper.app /Applications/",
+  "open /Applications/AirPodsKeyMapper.app",
+]
+
+[tasks.log]
+description = "Follow the app log (OSLog)"
+run = "/usr/bin/log stream --level info --predicate 'subsystem == \"beer.asmz.airpods-key-mapper\"'"
+
+[tasks.clean]
+description = "Remove build outputs"
+run = "rm -rf .build build"

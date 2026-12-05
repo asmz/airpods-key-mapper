@@ -1,0 +1,4 @@
+{
+    // Keep the attach configuration in launch.json instead of the generated ones that run the bare executable.
+    "swift.autoGenerateLaunchConfigurations": false
+}

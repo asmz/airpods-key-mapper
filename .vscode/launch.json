@@ -1,0 +1,15 @@
+{
+    // The app is launched as a normal .app (by the preLaunchTask) and the debugger attaches to it.
+    // Launching the executable directly from the debugger would skip the app bundle (Info.plist,
+    // localizations, saved settings) and make macOS attribute Accessibility access to VS Code.
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Debug AirPodsKeyMapper.app",
+            "type": "swift",
+            "request": "attach",
+            "program": "${workspaceFolder}/build/AirPodsKeyMapper.app/Contents/MacOS/AirPodsKeyMapper",
+            "preLaunchTask": "Build and open the app (debug)"
+        }
+    ]
+}
