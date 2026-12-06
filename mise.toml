@@ -9,7 +9,7 @@ description = "Run unit tests"
 run = "swift test"
 
 [tasks.app]
-description = "Build build/AirPodsKeyMapper.app (ad-hoc signed)"
+description = "Build build/AirPodsKeyMapper.app (ad-hoc signed unless SIGN_IDENTITY is set)"
 run = "scripts/build-app.sh"
 
 [tasks.version]
@@ -47,6 +47,11 @@ run = [
   "cp -R build/AirPodsKeyMapper.app /Applications/",
   "open /Applications/AirPodsKeyMapper.app",
 ]
+
+[tasks.release]
+description = "Build a signed, notarized app zip for distribution (needs SIGN_IDENTITY and notary credentials)"
+depends = ["test"]
+run = "scripts/release.sh"
 
 [tasks.log]
 description = "Follow the app log (OSLog)"

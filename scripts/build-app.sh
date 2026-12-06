@@ -3,16 +3,21 @@
 #
 #   scripts/build-app.sh               # release build
 #   CONFIG=debug scripts/build-app.sh
+#   SIGN_IDENTITY="Developer ID Application: Name (TEAMID)" scripts/build-app.sh
 #
-# The app is ad-hoc signed (no certificate or Apple account needed).
+# Without SIGN_IDENTITY, the app is ad-hoc signed (no certificate or Apple account needed).
 # The ad-hoc signature changes on every build, so Accessibility and Microphone
 # access must be granted again after rebuilding.
+# With SIGN_IDENTITY, the app is signed with the hardened runtime and a secure timestamp,
+# as notarization requires (see scripts/release.sh).
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 CONFIG="${CONFIG:-release}"
 APP_NAME="AirPodsKeyMapper"
 APP_DIR="build/${APP_NAME}.app"
+SIGN_IDENTITY="${SIGN_IDENTITY:--}"
+ENTITLEMENTS=Resources/AirPodsKeyMapper.entitlements
 
 swift build -c "$CONFIG" --product "$APP_NAME"
 BIN_DIR="$(swift build -c "$CONFIG" --show-bin-path)"
@@ -34,6 +39,12 @@ if [ ! -f "$APP_DIR/Contents/Resources/Assets.car" ]; then
   exit 1
 fi
 
-codesign --force --sign - --entitlements Resources/AirPodsKeyMapper.entitlements "$APP_DIR"
+if [ "$SIGN_IDENTITY" = "-" ]; then
+  codesign --force --sign - --entitlements "$ENTITLEMENTS" "$APP_DIR"
+  SIGNED_WITH="ad-hoc signed"
+else
+  codesign --force --sign "$SIGN_IDENTITY" --options runtime --timestamp --entitlements "$ENTITLEMENTS" "$APP_DIR"
+  SIGNED_WITH="signed with ${SIGN_IDENTITY}"
+fi
 codesign --verify --strict "$APP_DIR"
-echo "Built ${APP_DIR} (ad-hoc signed)"
+echo "Built ${APP_DIR} (${SIGNED_WITH})"
