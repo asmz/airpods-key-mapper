@@ -10,13 +10,23 @@ AirPods を押したときに、指定したキーボードショートカット
 
 ## 動作環境
 
-- macOS 14.2 以降（macOS 26 で動作確認）
-- Xcode 26 以降（Swift 6 と、アプリアイコンの変換に使う `actool`）
-- [mise](https://mise.jdx.dev/)（タスクランナー）
+- macOS 14.2 以降、Apple シリコンまたは Intel の Mac（macOS 26 で動作確認）
 - 管理者ユーザーのアカウント
   - 通話中の押下はシステムログから検出します。macOS はシステムログの読み取りを管理者ユーザーにしか許可していません。
 
+## インストール
+
+[Homebrew](https://brew.sh/) でインストールできます。
+
+```sh
+brew install --cask asmz/tap/airpods-key-mapper
+```
+
+または、[Releases](https://github.com/asmz/airpods-key-mapper/releases) から `AirPodsKeyMapper-<バージョン>.zip` をダウンロードして展開し、`AirPodsKeyMapper.app` を /Applications に移します。アプリは Apple の公証を受けています。
+
 ## ビルドと実行
+
+ビルドには、Xcode 26 以降（Swift 6 と、アプリアイコンの変換に使う `actool`）と [mise](https://mise.jdx.dev/)（タスクランナー）が必要です。
 
 ```sh
 mise run test          # ユニットテストを実行

@@ -10,13 +10,23 @@ The user interface is available in English and Japanese and follows the macOS la
 
 ## Requirements
 
-- macOS 14.2 or later (tested on macOS 26)
-- Xcode 26 or later (Swift 6, and `actool` for compiling the app icon)
-- [mise](https://mise.jdx.dev/) (task runner)
+- macOS 14.2 or later, on Apple silicon or Intel (tested on macOS 26)
 - An admin user account
   - Presses during calls are detected by reading the system log, which macOS only allows for admin users.
 
+## Installation
+
+Install with [Homebrew](https://brew.sh/):
+
+```sh
+brew install --cask asmz/tap/airpods-key-mapper
+```
+
+Or download `AirPodsKeyMapper-<version>.zip` from [Releases](https://github.com/asmz/airpods-key-mapper/releases), unzip it, and move `AirPodsKeyMapper.app` to /Applications. The app is notarized by Apple.
+
 ## Build and run
+
+Building requires Xcode 26 or later (Swift 6, and `actool` for compiling the app icon) and [mise](https://mise.jdx.dev/) (task runner).
 
 ```sh
 mise run test          # Run unit tests
