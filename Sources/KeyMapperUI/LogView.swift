@@ -1,9 +1,9 @@
 import AppKit
+import KeyMapperApp
 import SwiftUI
 
 /// Log window: shows the latest 100 entries and copies them as CSV.
 struct LogView: View {
-    let model: AppModel
     let logger: EventLogger
 
     var body: some View {
@@ -32,3 +32,9 @@ struct LogView: View {
         .frame(minWidth: 760, minHeight: 360)
     }
 }
+
+#if DEBUG
+#Preview("Log") {
+    LogView(logger: AppModel.previewWithLog().logger)
+}
+#endif

@@ -1,5 +1,5 @@
 import AVFoundation
-import KeyMapperCore
+import KeyMapperApp
 import MediaPlayer
 
 /// Receives AirPods button presses through MediaRemote.
@@ -10,17 +10,18 @@ import MediaPlayer
 /// Becoming Now Playing requires starting audio output, so the controller plays silence for
 /// 0.5 seconds and then keeps Now Playing in the paused state.
 @MainActor
-final class NowPlayingController {
-    /// Called for a play/pause remote command (a single AirPods press), with the command name.
-    var commandHandler: ((String) -> Void)?
+public final class NowPlayingController: NowPlayingService {
+    public var commandHandler: ((String) -> Void)?
 
-    private(set) var isActive = false
+    public private(set) var isActive = false
     private var engine: AVAudioEngine?
     private var pauseTask: Task<Void, Never>?
     private var targets: [(MPRemoteCommand, Any)] = []
 
+    public init() {}
+
     /// Becomes Now Playing: plays brief silence, publishes Now Playing info and registers commands. Switches to paused after 0.5 seconds.
-    func activate() throws {
+    public func activate() throws {
         if isActive { return }
         try startSilence()
         registerCommands()
@@ -53,7 +54,7 @@ final class NowPlayingController {
     }
 
     /// Gives up Now Playing so that other players receive the controls again.
-    func deactivate() {
+    public func deactivate() {
         guard isActive else { return }
         pauseTask?.cancel()
         pauseTask = nil
@@ -67,7 +68,7 @@ final class NowPlayingController {
     }
 
     /// Takes Now Playing back after another app has taken it.
-    func reacquire() throws {
+    public func reacquire() throws {
         deactivate()
         try activate()
     }

@@ -1,25 +1,14 @@
-import AppKit
+import Foundation
 import KeyMapperCore
 import Observation
-import ServiceManagement
 
-enum AppStatus {
+public enum AppStatus: Sendable {
     case active, permissionMissing
 
-    var label: String {
+    public var label: String {
         switch self {
         case .active: return String(localized: "Running")
         case .permissionMissing: return String(localized: "Permission required")
-        }
-    }
-
-    /// Menu bar icon.
-    var icon: NSImage {
-        switch self {
-        case .active:
-            return MenuBarIcon.image
-        case .permissionMissing:
-            return NSImage(systemSymbolName: "exclamationmark.triangle", accessibilityDescription: label) ?? MenuBarIcon.image
         }
     }
 }
@@ -27,65 +16,66 @@ enum AppStatus {
 /// App state, and the wiring from receiving a press to choosing and sending a key.
 @MainActor
 @Observable
-final class AppModel {
-    var settings: Settings {
+public final class AppModel {
+    public var settings: Settings {
         didSet {
-            if settings != oldValue { SettingsStore.save(settings) }
+            if settings != oldValue { dependencies.settingsStore.save(settings) }
         }
     }
 
-    private(set) var postGranted = false
+    public private(set) var postGranted = false
     /// Microphone access (optional; only used to suppress the in-call notification).
-    private(set) var micGranted = false
-    private(set) var launchAtLogin = false
+    public private(set) var micGranted = false
+    public private(set) var launchAtLogin = false
     /// Whether this app has registered as the Now Playing app to receive AirPods commands.
     /// Another player can still take over later; macOS does not report that.
-    private(set) var nowPlayingActive = false
+    public private(set) var nowPlayingActive = false
     /// Whether in-call presses are being watched (another app is recording).
-    private(set) var muteGestureCapturing = false
-    var lastError: String?
+    public private(set) var muteGestureCapturing = false
+    public var lastError: String?
 
-    let logger = EventLogger()
+    public let logger = EventLogger()
 
-    @ObservationIgnored private let nowPlaying = NowPlayingController()
-    @ObservationIgnored private let muteMonitor = MuteGestureMonitor()
+    @ObservationIgnored private let dependencies: AppDependencies
     @ObservationIgnored private var pressDecider = PressDecider()
     @ObservationIgnored private var healthCheckTask: Task<Void, Never>?
     @ObservationIgnored private var started = false
 
-    init() {
-        settings = SettingsStore.load()
+    public init(dependencies: AppDependencies) {
+        self.dependencies = dependencies
+        settings = dependencies.settingsStore.load()
+        refreshPermissions()
+        refreshLaunchAtLogin()
     }
 
-    var status: AppStatus {
-        if !postGranted { return .permissionMissing }
-        return .active
+    public var status: AppStatus {
+        postGranted ? .active : .permissionMissing
     }
 
     // MARK: - Startup
 
-    func start() {
+    public func start() {
         guard !started else { return }
         started = true
 
-        nowPlaying.commandHandler = { [unowned self] name in self.handlePress(name: name) }
-        muteMonitor.gestureHandler = { [unowned self] in
+        dependencies.nowPlaying.commandHandler = { [unowned self] name in self.handlePress(name: name) }
+        dependencies.inCallPresses.gestureHandler = { [unowned self] in
             self.handlePress(name: "muteGesture (in call)")
         }
-        muteMonitor.infoHandler = { [unowned self] message in
+        dependencies.inCallPresses.infoHandler = { [unowned self] message in
             self.logger.info(message)
-            self.muteGestureCapturing = self.muteMonitor.isCapturing
+            self.muteGestureCapturing = self.dependencies.inCallPresses.isCapturing
         }
 
         refreshPermissions()
         // Prompts on first launch (no prompt if already decided).
-        if !postGranted { PermissionManager.requestAccessibility() }
+        if !postGranted { dependencies.permissions.requestAccessibility() }
         // Microphone access is optional, so it is not requested at launch (users can grant it from the Permissions window).
 
         refreshLaunchAtLogin()
         acquireNowPlaying()
         // In-call presses (`log stream` runs only while another app is recording).
-        muteMonitor.setEnabled(true)
+        dependencies.inCallPresses.setEnabled(true)
 
         // Reflect permission changes.
         healthCheckTask = Task { [weak self] in
@@ -96,21 +86,38 @@ final class AppModel {
         }
     }
 
-    func refreshPermissions() {
+    /// Stops the `log stream` process and microphone input on quit.
+    public func shutdown() {
+        healthCheckTask?.cancel()
+        dependencies.inCallPresses.setEnabled(false)
+        dependencies.nowPlaying.deactivate()
+    }
+
+    // MARK: - Permissions
+
+    public func refreshPermissions() {
         let old = postGranted
-        postGranted = PermissionManager.accessibilityGranted
-        micGranted = MuteGestureMonitor.micPermission == .granted
+        postGranted = dependencies.permissions.accessibilityGranted
+        micGranted = dependencies.permissions.microphonePermission == .granted
         if started, old != postGranted {
             logger.info(postGranted ? String(localized: "Accessibility access was granted.") : String(localized: "Accessibility access was revoked."))
         }
     }
 
+    public func requestAccessibility() {
+        dependencies.permissions.requestAccessibility()
+    }
+
+    public func openAccessibilitySettings() {
+        dependencies.permissions.openAccessibilitySettings()
+    }
+
     /// Requests microphone access from the Permissions window. Opens System Settings if access was already denied.
-    func requestMicPermission() {
-        if MuteGestureMonitor.micPermission == .undetermined {
-            MuteGestureMonitor.requestMicPermission { [weak self] in self?.refreshPermissions() }
+    public func requestMicPermission() {
+        if dependencies.permissions.microphonePermission == .undetermined {
+            dependencies.permissions.requestMicrophone { [weak self] in self?.refreshPermissions() }
         } else {
-            NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")!)
+            dependencies.permissions.openMicrophoneSettings()
         }
     }
 
@@ -119,66 +126,57 @@ final class AppModel {
     /// Registers as the Now Playing app at launch.
     private func acquireNowPlaying() {
         do {
-            try nowPlaying.activate()
+            try dependencies.nowPlaying.activate()
             logger.info(String(localized: "Started accepting AirPods presses."))
         } catch {
             lastError = String(localized: "Could not start accepting AirPods presses: \(error.localizedDescription)")
             logger.info(lastError ?? "")
         }
-        nowPlayingActive = nowPlaying.isActive
+        nowPlayingActive = dependencies.nowPlaying.isActive
     }
 
     /// Takes Now Playing back after another player has taken it (from the menu).
-    func reacquireNowPlaying() {
-        guard nowPlaying.isActive else { acquireNowPlaying(); return }
+    public func reacquireNowPlaying() {
+        guard dependencies.nowPlaying.isActive else { acquireNowPlaying(); return }
         do {
-            try nowPlaying.reacquire()
+            try dependencies.nowPlaying.reacquire()
             lastError = nil
             logger.info(String(localized: "Took back AirPods control."))
         } catch {
             lastError = String(localized: "Could not start accepting AirPods presses: \(error.localizedDescription)")
         }
-        nowPlayingActive = nowPlaying.isActive
+        nowPlayingActive = dependencies.nowPlaying.isActive
     }
+
+    // MARK: - Presses
 
     /// Handles an AirPods press (a play/pause remote command or an in-call mute gesture).
     private func handlePress(name: String) {
-        let now = ProcessInfo.processInfo.systemUptime
-        let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+        let front = dependencies.system.frontmostBundleID
         var entry = LogEntry(date: Date(), kind: .remote, input: name, frontApp: front ?? "")
         defer { logger.append(entry) }
 
-        switch pressDecider.decide(at: now, frontmostBundleID: front, settings: settings) {
+        switch pressDecider.decide(at: dependencies.system.uptime, frontmostBundleID: front, settings: settings) {
         case .ignoredDuplicate:
             entry.result = String(localized: "Ignored (duplicate)")
         case .nothingAssigned:
             entry.result = String(localized: "Nothing sent (no key assigned)")
         case .send(let combo):
             entry.result = String(localized: "Sent \(KeyComboFormatter.string(for: combo))")
-            KeySender.send(combo)
-            if settings.feedbackSound { NSSound(named: "Tink")?.play() }
+            dependencies.keySender.send(combo)
+            if settings.feedbackSound { dependencies.system.playFeedbackSound() }
         }
-    }
-
-    /// Stops the `log stream` process and microphone input on quit.
-    func shutdown() {
-        muteMonitor.setEnabled(false)
-        nowPlaying.deactivate()
     }
 
     // MARK: - Launch at login
 
-    func refreshLaunchAtLogin() {
-        launchAtLogin = SMAppService.mainApp.status == .enabled
+    public func refreshLaunchAtLogin() {
+        launchAtLogin = dependencies.loginItem.isEnabled
     }
 
-    func setLaunchAtLogin(_ enabled: Bool) {
+    public func setLaunchAtLogin(_ enabled: Bool) {
         do {
-            if enabled {
-                try SMAppService.mainApp.register()
-            } else {
-                try SMAppService.mainApp.unregister()
-            }
+            try dependencies.loginItem.setEnabled(enabled)
         } catch {
             lastError = String(localized: "Could not change the login item: \(error.localizedDescription)")
         }

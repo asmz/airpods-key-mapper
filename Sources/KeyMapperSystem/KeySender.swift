@@ -1,10 +1,14 @@
 import AppKit
 import CoreGraphics
+import KeyMapperApp
 import KeyMapperCore
 
 /// Sends an assigned key with CGEvent.post.
-enum KeySender {
-    static func send(_ combo: KeyCombo) {
+@MainActor
+public final class KeySender: KeySending {
+    public init() {}
+
+    public func send(_ combo: KeyCombo) {
         let source = CGEventSource(stateID: .hidSystemState)
         guard
             let down = CGEvent(keyboardEventSource: source, virtualKey: combo.keyCode, keyDown: true),

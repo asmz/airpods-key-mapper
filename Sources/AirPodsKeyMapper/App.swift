@@ -1,4 +1,7 @@
 import AppKit
+import KeyMapperApp
+import KeyMapperSystem
+import KeyMapperUI
 import SwiftUI
 
 @main
@@ -14,9 +17,10 @@ struct AirPodsKeyMapperApp: App {
     }
 }
 
+/// Composition root: builds the app model from the real macOS services.
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    let model = AppModel()
+    let model = AppModel(dependencies: .live())
     lazy var windows = WindowManager(model: model)
 
     func applicationWillTerminate(_ notification: Notification) {
