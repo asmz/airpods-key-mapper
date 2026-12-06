@@ -39,7 +39,9 @@ trap 'rm -rf "$WORK_DIR"' EXIT
 
 echo "==> Building ${APP_NAME} ${VERSION}"
 CONFIG=release SIGN_IDENTITY="$SIGN_IDENTITY" scripts/build-app.sh
-codesign -dv "$APP_DIR" 2>&1 | grep -q 'flags=.*runtime' || fail "the app is not signed with the hardened runtime"
+# Capture the output first: piping into `grep -q` can end codesign with SIGPIPE, which pipefail reports as a failure.
+SIGNATURE_INFO="$(codesign -dv "$APP_DIR" 2>&1)"
+[[ "$SIGNATURE_INFO" == *"flags="*"runtime"* ]] || fail "the app is not signed with the hardened runtime"
 
 echo "==> Submitting for notarization (this usually takes a few minutes)"
 ditto -c -k --keepParent "$APP_DIR" "$WORK_DIR/notarize.zip"
