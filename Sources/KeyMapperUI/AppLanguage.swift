@@ -3,19 +3,19 @@ import AppKit
 /// The app's display language, stored as the per-app `AppleLanguages` preference
 /// (the same setting as System Settings → General → Language & Region → Applications).
 /// macOS reads it at launch, so a change takes effect after the app restarts.
-enum AppLanguage: String, CaseIterable, Identifiable {
+public enum AppLanguage: String, CaseIterable, Identifiable {
     case automatic
     case english = "en"
     case japanese = "ja"
 
-    var id: String { rawValue }
+    public var id: String { rawValue }
 
     private static let key = "AppleLanguages"
 
     /// The localization the UI is shown in for this run. Captured at launch by `captureDisplayedLocalization()`.
     @MainActor private(set) static var displayedLocalization = "en"
 
-    @MainActor static func captureDisplayedLocalization() {
+    @MainActor public static func captureDisplayedLocalization() {
         displayedLocalization = Bundle.main.preferredLocalizations.first ?? "en"
     }
 

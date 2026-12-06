@@ -129,3 +129,9 @@ struct AddAppRuleSheet: View {
         .task { apps = await AppCatalog.apps() }
     }
 }
+
+#if DEBUG
+#Preview("Add app") {
+    AddAppRuleSheet(excludedBundleIDs: [], defaultKey: Settings.previewSample.action) { _, _ in }
+}
+#endif

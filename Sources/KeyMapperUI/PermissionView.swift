@@ -1,3 +1,4 @@
+import KeyMapperApp
 import SwiftUI
 
 /// Permissions window.
@@ -57,8 +58,8 @@ struct PermissionView: View {
             Spacer()
             if !granted {
                 VStack(alignment: .trailing) {
-                    Button("Request Access") { PermissionManager.requestAccessibility() }
-                    Button("Open Settings") { PermissionManager.openAccessibilitySettings() }
+                    Button("Request Access") { model.requestAccessibility() }
+                    Button("Open Settings") { model.openAccessibilitySettings() }
                 }
             }
         }
@@ -71,3 +72,13 @@ private extension Text {
         fixedSize(horizontal: false, vertical: true)
     }
 }
+
+#if DEBUG
+#Preview("Permissions – missing") {
+    PermissionView(model: .preview(accessibility: false))
+}
+
+#Preview("Permissions – all granted") {
+    PermissionView(model: .preview(accessibility: true, microphone: true))
+}
+#endif

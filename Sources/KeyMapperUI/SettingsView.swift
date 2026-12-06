@@ -1,4 +1,5 @@
 import AppKit
+import KeyMapperApp
 import KeyMapperCore
 import SwiftUI
 
@@ -229,3 +230,16 @@ struct KeyRecorderButton: View {
         monitor = nil
     }
 }
+
+#if DEBUG
+#Preview("Settings") {
+    SettingsView(model: .preview(), openLog: {}, openPermissions: {}, openAbout: {})
+        .frame(width: 600, height: 540)
+}
+
+#Preview("Settings – no per-app keys, error") {
+    SettingsView(model: .preview(settings: Settings(), error: "Could not change the login item: example"),
+                 openLog: {}, openPermissions: {}, openAbout: {})
+        .frame(width: 600, height: 540)
+}
+#endif

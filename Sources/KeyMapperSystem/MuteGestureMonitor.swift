@@ -1,5 +1,6 @@
 import AVFoundation
 import CoreAudio
+import KeyMapperApp
 
 /// Receives AirPods presses during calls (input-mute gestures).
 ///
@@ -11,33 +12,21 @@ import CoreAudio
 ///   an input mute handler. On macOS 26 the handler is never called, but registering it while
 ///   recording suppresses the "AirPods can't control the microphone" notification.
 @MainActor
-final class MuteGestureMonitor {
-    /// Called when a press should be converted to a key.
-    var gestureHandler: (() -> Void)?
-    /// Status messages for the log.
-    var infoHandler: ((String) -> Void)?
+public final class MuteGestureMonitor: InCallPressService {
+    public var gestureHandler: (() -> Void)?
+    public var infoHandler: ((String) -> Void)?
 
     private(set) var isEnabled = false
-    /// Whether another app is recording and presses are being watched.
-    private(set) var isCapturing = false
+    public private(set) var isCapturing = false
     private var engine: AVAudioEngine?
     private let logWatcher = BluetoothMuteLogWatcher()
     private var logWatcherConfigured = false
     private var pollTask: Task<Void, Never>?
 
-    static var micPermission: AVAudioApplication.recordPermission {
-        AVAudioApplication.shared.recordPermission
-    }
-
-    /// Shows the permission prompt (only when undetermined). Calls `completion` on the main thread.
-    static func requestMicPermission(completion: @escaping @MainActor @Sendable () -> Void = {}) {
-        AVAudioApplication.requestRecordPermission { _ in
-            DispatchQueue.main.async { MainActor.assumeIsolated { completion() } }
-        }
-    }
+    public init() {}
 
     /// Starts or stops monitoring. Log watching and microphone input run only while another app is recording.
-    func setEnabled(_ enabled: Bool) {
+    public func setEnabled(_ enabled: Bool) {
         guard enabled != isEnabled else { return }
         isEnabled = enabled
         if enabled {
@@ -116,7 +105,7 @@ final class MuteGestureMonitor {
 
     /// Opens microphone input to suppress the notification (only with microphone access).
     private func startCapture() {
-        guard Self.micPermission == .granted else { return }
+        guard AVAudioApplication.shared.recordPermission == .granted else { return }
         let engine = AVAudioEngine()
         let input = engine.inputNode
         let format = input.outputFormat(forBus: 0)

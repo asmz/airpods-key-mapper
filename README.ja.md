@@ -35,6 +35,10 @@ mise tasks             # タスクの一覧を表示
 
 [Swift 拡張機能](https://marketplace.visualstudio.com/items?itemName=swiftlang.swift-vscode)をインストールし、「実行とデバッグ」から「Debug AirPodsKeyMapper.app」を実行します。デバッグ構成でアプリをビルドして通常のアプリとして起動し、そこにデバッガーをアタッチします。そのため、アプリバンドルの内容（翻訳、保存済みの設定）と、このアプリ自身のアクセシビリティの許可がそのまま使われます。
 
+### SwiftUI のプレビュー
+
+Xcode で `Package.swift` を開き（`xed .`）、スキームに `KeyMapperUI`、実行先に「My Mac」を選んでから、`Sources/KeyMapperUI/` の画面のファイルを開きます。`AirPodsKeyMapper` のスキームは実行ファイルのターゲットなので、プレビューには使えません。プレビューは代わりの部品を使うため、権限や AirPods は必要ありません。表示は英語になります。
+
 ## 権限
 
 | 権限 | 用途 | 必須 |
@@ -101,15 +105,35 @@ mise tasks             # タスクの一覧を表示
 
 ## プロジェクトの構成
 
+コードは層に分かれており、依存は内側に向かいます（図には主な依存だけを示しています）。`KeyMapperCore` と `KeyMapperApp` は AppKit、SwiftUI、macOS の機能を直接使わないため、ユニットテストで確認できます。
+
+```mermaid
+flowchart TD
+    Root["<b>AirPodsKeyMapper</b><br/>部品の組み立て（エントリーポイント）"]
+    UI["<b>KeyMapperUI</b><br/>SwiftUI の画面とプレビュー"]
+    System["<b>KeyMapperSystem</b><br/>macOS の機能を使う部品"]
+    App["<b>KeyMapperApp</b><br/>AppModel と部品のプロトコル"]
+    Core["<b>KeyMapperCore</b><br/>ドメインロジック"]
+
+    Root --> UI
+    Root --> System
+    UI --> App
+    System --> App
+    App --> Core
+```
+
+| モジュール | 内容 |
+|---|---|
+| `KeyMapperCore` | プラットフォームに依存しないロジック。`Settings`（既定のキーとアプリごとのキー）、`PressDecider`（重複の除外と送るキーの決定）、`MuteLogLine` / `InCallPressMatcher`（通話中のログの読み取りと、押下と結果の対応付け）、`KeyComboFormatter`（キーの表示名） |
+| `KeyMapperApp` | `AppModel`（アプリの状態と、押下からキー送出までの流れ）、`EventLogger`、使用する macOS の機能のプロトコル（`Services.swift`） |
+| `KeyMapperSystem` | 実際の部品。`NowPlayingController`（Now Playing とリモートコマンド）、`MuteGestureMonitor` / `BluetoothMuteLogWatcher`（マイク使用と `log stream` による通話中の押下の検出）、`KeySender`（`CGEvent.post`）、権限、設定の保存、ログイン時の起動 |
+| `KeyMapperUI` | メニュー、設定・ログ・権限の画面、メニューバーのアイコン。`PreviewSupport.swift` に SwiftUI プレビュー用の代わりの部品がある |
+| `AirPodsKeyMapper` | アプリのエントリーポイント。実際の部品から `AppModel` を組み立てる（`AppDependencies.live()`） |
+
 | パス | 内容 |
 |---|---|
-| `Sources/KeyMapperCore/` | プラットフォームに依存しない、ユニットテスト済みのロジック。`Settings`（既定のキーとアプリごとのキー）、`PressDecider`（重複の除外と送るキーの決定）、`MuteLogLine` / `InCallPressMatcher`（通話中のログの読み取りと、押下と結果の対応付け）、`KeyComboFormatter`（キーの表示名） |
-| `Sources/AirPodsKeyMapper/NowPlayingController.swift` | Now Playing への登録と、リモートコマンドの受信 |
-| `Sources/AirPodsKeyMapper/MuteGestureMonitor.swift` | 他のアプリのマイク使用の検出と、通知を抑制するためのマイク入力 |
-| `Sources/AirPodsKeyMapper/BluetoothMuteLogWatcher.swift` | 通話中の押下を検出する `log stream` の実行と、結果待ちのタイムアウト |
-| `Sources/AirPodsKeyMapper/KeySender.swift` | `CGEvent.post` によるキーの送出（矢印キーには NumericPad / Fn のフラグを付ける） |
-| `Sources/AirPodsKeyMapper/AppModel.swift` | アプリの状態と各処理の連携、権限の確認、ログイン時の起動 |
-| `Sources/AirPodsKeyMapper/UI/` | メニューバー、設定・ログ・権限の画面、メニューバーのアイコン |
+| `Tests/KeyMapperCoreTests/` | ドメインロジックのテスト（実際のログの行の読み取りを含む） |
+| `Tests/KeyMapperAppTests/` | 偽の部品を使った `AppModel` のテスト（押下の流れ、権限、設定、エラー） |
 | `Resources/AppIcon.icon/` | Icon Composer 形式のアプリアイコン。絵柄のレイヤーは `scripts/make-icon.swift`（`mise run icon`）で生成 |
 | `Resources/*.lproj/` | 翻訳ファイル（元の言語は英語。日本語は `ja.lproj`） |
 

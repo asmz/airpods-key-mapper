@@ -1,17 +1,18 @@
 import AppKit
+import KeyMapperApp
 import SwiftUI
 
 /// Minimal window management for an LSUIElement app (Settings / Log / Permissions).
 @MainActor
-final class WindowManager {
+public final class WindowManager {
     private let model: AppModel
     private var windows: [String: NSWindow] = [:]
 
-    init(model: AppModel) {
+    public init(model: AppModel) {
         self.model = model
     }
 
-    func showSettings() {
+    public func showSettings() {
         show(id: "settings", title: String(localized: "Settings"), size: NSSize(width: 600, height: 540)) {
             SettingsView(
                 model: self.model,
@@ -23,19 +24,19 @@ final class WindowManager {
     }
 
     /// The standard About panel (icon, name, version and copyright from Info.plist).
-    func showAbout() {
+    public func showAbout() {
         NSApp.activate()
         // CFBundleVersion equals the short version, so hide the "(build)" suffix.
         NSApp.orderFrontStandardAboutPanel(options: [.version: ""])
     }
 
-    func showLog() {
+    public func showLog() {
         show(id: "log", title: String(localized: "Log"), size: NSSize(width: 1100, height: 520)) {
-            LogView(model: self.model, logger: self.model.logger)
+            LogView(logger: self.model.logger)
         }
     }
 
-    func showPermissions() {
+    public func showPermissions() {
         show(id: "permissions", title: String(localized: "Permissions"), size: NSSize(width: 520, height: 280)) {
             PermissionView(model: self.model)
         }
