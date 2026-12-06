@@ -28,8 +28,20 @@ mise tasks             # List all tasks
 ```
 
 - The binary is built with Swift Package Manager and assembled into an `.app` by `scripts/build-app.sh`.
-- The app is ad-hoc signed.
+- The app is ad-hoc signed, so no Apple Developer account is needed.
 - To use "Launch at login", run the copy installed in /Applications by `mise run install-app`.
+
+### Release builds
+
+`mise run release` runs the tests, then builds an app signed with a Developer ID certificate, has Apple notarize it, and creates `build/AirPodsKeyMapper-<version>.zip`. It needs a Developer ID Application certificate in the keychain and notarization credentials, set as environment variables. To keep them on your machine, put them in `mise.local.toml`, which is not committed:
+
+```toml
+[env]
+SIGN_IDENTITY = "Developer ID Application: Your Name (TEAMID)"
+NOTARY_PROFILE = "airpods-notary"   # saved with `xcrun notarytool store-credentials`
+```
+
+Instead of `NOTARY_PROFILE`, you can use an App Store Connect API key with `NOTARY_KEY_PATH`, `NOTARY_KEY_ID` and `NOTARY_ISSUER`. See `scripts/release.sh` for details.
 
 ### Debugging in VS Code
 
@@ -49,7 +61,7 @@ Open `Package.swift` in Xcode (`xed .`), select the `KeyMapperUI` scheme and "My
 - Only Accessibility is requested at launch.
 - Microphone access can be granted from the Permissions window ("Settings…" → "Check Permissions…"). Without it, keys are still sent; macOS just shows the notification. Microphone input is opened only during calls, and no audio is recorded or sent anywhere.
 
-> The ad-hoc signature changes on every build, so permissions stop working after a rebuild. Remove AirPods Key Mapper from the list in System Settings (−) and grant access again.
+> The ad-hoc signature of a development build changes on every build, so permissions stop working after a rebuild. Remove AirPods Key Mapper from the list in System Settings (−) and grant access again.
 
 ## Usage
 
