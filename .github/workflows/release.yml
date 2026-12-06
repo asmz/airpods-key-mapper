@@ -11,6 +11,8 @@
 #   NOTARY_KEY_P8_BASE64       App Store Connect API key (.p8), base64-encoded
 #   NOTARY_KEY_ID              Key ID of the API key
 #   NOTARY_ISSUER              Issuer ID of the API key
+#   HOMEBREW_TAP_GITHUB_TOKEN  Token that can push to asmz/homebrew-tap (fine-grained, Contents: read and write).
+#                              Without it, the release is published but the Homebrew cask is not updated.
 name: Release
 
 on:
@@ -110,6 +112,33 @@ jobs:
             --title "$GITHUB_REF_NAME" \
             --generate-notes \
             --notes "SHA-256 of $(basename "$ZIP"): \`$SHA256\`"
+
+      - name: Update the Homebrew cask
+        env:
+          TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_GITHUB_TOKEN }}
+          VERSION: ${{ steps.build.outputs.version }}
+          SHA256: ${{ steps.build.outputs.sha256 }}
+        run: |
+          if [ -z "$TAP_TOKEN" ]; then
+            echo "::warning::HOMEBREW_TAP_GITHUB_TOKEN is not set, so the Homebrew cask was not updated"
+            exit 0
+          fi
+          TAP_DIR="$RUNNER_TEMP/homebrew-tap"
+          CASK=Casks/airpods-key-mapper.rb
+          git clone --depth 1 "https://x-access-token:${TAP_TOKEN}@github.com/asmz/homebrew-tap.git" "$TAP_DIR"
+          cd "$TAP_DIR"
+          sed -i '' -E \
+            -e "s/^  version \".*\"/  version \"${VERSION}\"/" \
+            -e "s/^  sha256 \".*\"/  sha256 \"${SHA256}\"/" \
+            "$CASK"
+          if git diff --quiet; then
+            echo "The cask is already up to date"
+            exit 0
+          fi
+          git diff
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -am "Brew cask update for airpods-key-mapper version v${VERSION}"
+          git push
 
       - name: Clean up
         if: always()
