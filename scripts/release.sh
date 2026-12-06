@@ -42,6 +42,8 @@ CONFIG=release SIGN_IDENTITY="$SIGN_IDENTITY" scripts/build-app.sh
 # Capture the output first: piping into `grep -q` can end codesign with SIGPIPE, which pipefail reports as a failure.
 SIGNATURE_INFO="$(codesign -dv "$APP_DIR" 2>&1)"
 [[ "$SIGNATURE_INFO" == *"flags="*"runtime"* ]] || fail "the app is not signed with the hardened runtime"
+ARCHS="$(lipo -archs "$APP_DIR/Contents/MacOS/$APP_NAME")"
+[[ " $ARCHS " == *" arm64 "* && " $ARCHS " == *" x86_64 "* ]] || fail "the app is not universal (architectures: ${ARCHS})"
 
 echo "==> Submitting for notarization (this usually takes a few minutes)"
 ditto -c -k --keepParent "$APP_DIR" "$WORK_DIR/notarize.zip"

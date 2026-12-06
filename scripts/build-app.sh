@@ -1,8 +1,8 @@
 #!/bin/bash
 # Builds with SwiftPM and assembles build/AirPodsKeyMapper.app.
 #
-#   scripts/build-app.sh               # release build
-#   CONFIG=debug scripts/build-app.sh
+#   scripts/build-app.sh               # release build, universal (Apple silicon and Intel)
+#   CONFIG=debug scripts/build-app.sh  # debug build, for this Mac's architecture only
 #   SIGN_IDENTITY="Developer ID Application: Name (TEAMID)" scripts/build-app.sh
 #
 # Without SIGN_IDENTITY, the app is ad-hoc signed (no certificate or Apple account needed).
@@ -19,8 +19,13 @@ APP_DIR="build/${APP_NAME}.app"
 SIGN_IDENTITY="${SIGN_IDENTITY:--}"
 ENTITLEMENTS=Resources/AirPodsKeyMapper.entitlements
 
-swift build -c "$CONFIG" --product "$APP_NAME"
-BIN_DIR="$(swift build -c "$CONFIG" --show-bin-path)"
+if [ "$CONFIG" = "release" ]; then
+  ARCH_FLAGS=(--arch arm64 --arch x86_64)
+else
+  ARCH_FLAGS=()
+fi
+swift build -c "$CONFIG" --product "$APP_NAME" ${ARCH_FLAGS[@]+"${ARCH_FLAGS[@]}"}
+BIN_DIR="$(swift build -c "$CONFIG" --show-bin-path ${ARCH_FLAGS[@]+"${ARCH_FLAGS[@]}"})"
 
 rm -rf "$APP_DIR"
 mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources"
