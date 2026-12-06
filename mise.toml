@@ -53,6 +53,10 @@ description = "Build a signed, notarized app zip for distribution (needs SIGN_ID
 depends = ["test"]
 run = "scripts/release.sh"
 
+[tasks."release:tag"]
+description = "Tag main with the app version (vX.Y.Z) and push it, which publishes a release on GitHub"
+run = "scripts/tag-release.sh"
+
 [tasks.log]
 description = "Follow the app log (OSLog)"
 run = "/usr/bin/log stream --level info --predicate 'subsystem == \"beer.asmz.airpods-key-mapper\"'"

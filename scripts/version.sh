@@ -5,8 +5,8 @@
 #   scripts/version.sh set 1.2.3            # set an explicit version (a leading "v" is allowed, e.g. a git tag)
 #   scripts/version.sh bump patch|minor|major
 #
-# CFBundleShortVersionString and CFBundleVersion are kept identical, so a release workflow
-# can derive both from the tag without tracking a separate build number.
+# CFBundleShortVersionString and CFBundleVersion are kept identical, so a single version
+# (and the matching vX.Y.Z tag) identifies a release without a separate build number.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
