@@ -31,18 +31,6 @@ mise tasks             # List all tasks
 - The app is ad-hoc signed, so no Apple Developer account is needed.
 - To use "Launch at login", run the copy installed in /Applications by `mise run install-app`.
 
-### Release builds
-
-`mise run release` runs the tests, then builds an app signed with a Developer ID certificate, has Apple notarize it, and creates `build/AirPodsKeyMapper-<version>.zip`. It needs a Developer ID Application certificate in the keychain and notarization credentials, set as environment variables. To keep them on your machine, put them in `mise.local.toml`, which is not committed:
-
-```toml
-[env]
-SIGN_IDENTITY = "Developer ID Application: Your Name (TEAMID)"
-NOTARY_PROFILE = "airpods-notary"   # saved with `xcrun notarytool store-credentials`
-```
-
-Instead of `NOTARY_PROFILE`, you can use an App Store Connect API key with `NOTARY_KEY_PATH`, `NOTARY_KEY_ID` and `NOTARY_ISSUER`. See `scripts/release.sh` for details.
-
 ### Debugging in VS Code
 
 With the [Swift extension](https://marketplace.visualstudio.com/items?itemName=swiftlang.swift-vscode), run "Debug AirPodsKeyMapper.app" from the Run and Debug view. It builds the app with the debug configuration, launches it as a normal app, and attaches the debugger, so the app bundle (localizations, saved settings) and its own Accessibility permission are used.

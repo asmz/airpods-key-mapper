@@ -31,18 +31,6 @@ mise tasks             # タスクの一覧を表示
 - アプリにはアドホック署名を付けるため、Apple Developer のアカウントは必要ありません。
 - 「ログイン時に起動」を使う場合は、`mise run install-app` で /Applications にインストールしたアプリを使ってください。
 
-### 配布用のビルド
-
-`mise run release` は、テストを実行したあと、Developer ID の証明書で署名したアプリをビルドし、Apple の公証を受けて `build/AirPodsKeyMapper-<バージョン>.zip` を作ります。キーチェーンに Developer ID Application の証明書があることと、公証用の認証情報を環境変数で指定することが必要です。手元の設定は、コミットされない `mise.local.toml` に書いておけます。
-
-```toml
-[env]
-SIGN_IDENTITY = "Developer ID Application: Your Name (TEAMID)"
-NOTARY_PROFILE = "airpods-notary"   # `xcrun notarytool store-credentials` で保存したプロファイル
-```
-
-`NOTARY_PROFILE` の代わりに、App Store Connect の API キーを `NOTARY_KEY_PATH`、`NOTARY_KEY_ID`、`NOTARY_ISSUER` で指定することもできます。詳しくは `scripts/release.sh` を参照してください。
-
 ### VS Code でのデバッグ
 
 [Swift 拡張機能](https://marketplace.visualstudio.com/items?itemName=swiftlang.swift-vscode)をインストールし、「実行とデバッグ」から「Debug AirPodsKeyMapper.app」を実行します。デバッグ構成でアプリをビルドして通常のアプリとして起動し、そこにデバッガーをアタッチします。そのため、アプリバンドルの内容（翻訳、保存済みの設定）と、このアプリ自身のアクセシビリティの許可がそのまま使われます。
