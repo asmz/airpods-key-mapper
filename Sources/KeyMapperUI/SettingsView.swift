@@ -82,7 +82,6 @@ struct SettingsView: View {
                 } message: {
                     Text("The new language is used the next time the app starts.")
                 }
-                Toggle("Play a sound when a key is sent", isOn: $model.settings.feedbackSound)
                 Toggle("Launch at login", isOn: Binding(
                     get: { model.launchAtLogin },
                     set: { model.setLaunchAtLogin($0) }

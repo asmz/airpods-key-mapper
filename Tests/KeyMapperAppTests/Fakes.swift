@@ -81,8 +81,6 @@ final class FakeLoginItem: LoginItemService {
 final class FakeSystem: SystemContext {
     var frontmostBundleID: String?
     var uptime: TimeInterval = 100
-    var soundsPlayed = 0
-    func playFeedbackSound() { soundsPlayed += 1 }
 }
 
 /// An AppModel wired to fakes, with the fakes exposed for assertions.

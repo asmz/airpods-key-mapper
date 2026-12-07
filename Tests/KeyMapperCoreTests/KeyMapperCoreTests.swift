@@ -58,14 +58,14 @@ import Foundation
     }
 
     @Test func ignoresUnknownFields() throws {
+        // feedbackSound is a removed setting that older versions saved.
         let json = #"{"feedbackSound": true, "unknown": 1}"#
         let s = try JSONDecoder().decode(Settings.self, from: Data(json.utf8))
-        #expect(s.feedbackSound)
-        #expect(s.action == .rightArrow)
+        #expect(s == Settings())
     }
 
     @Test func roundTripsIncludingNoneAction() throws {
-        var s = Settings(action: nil, feedbackSound: true)
+        var s = Settings(action: nil)
         s.setAppAction(KeyCombo(keyCode: 0x02, modifiers: KeyCombo.maskCommand), bundleID: "com.google.Chrome")
         s.setAppAction(nil, bundleID: "com.example.unset")
         let decoded = try JSONDecoder().decode(Settings.self, from: JSONEncoder().encode(s))

@@ -63,7 +63,7 @@ public final class AppModel {
         dependencies.nowPlaying.commandHandler = { [unowned self] name in
             guard var gesture = PressGesture(remoteCommand: name) else { return }
             // With double and triple presses off, they still arrive while other audio is streaming
-            // to the AirPods (such as the feedback sound). Treat every press as a single press then.
+            // to the AirPods (such as a notification sound). Treat every press as a single press then.
             if !self.settings.multiPressEnabled { gesture = .single }
             self.handlePress(name: name, gesture: gesture)
         }
@@ -174,7 +174,6 @@ public final class AppModel {
         case .send(let combo):
             entry.result = String(localized: "Sent \(KeyComboFormatter.string(for: combo))")
             dependencies.keySender.send(combo)
-            if settings.feedbackSound { dependencies.system.playFeedbackSound() }
         }
     }
 

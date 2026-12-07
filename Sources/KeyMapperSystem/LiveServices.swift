@@ -24,7 +24,6 @@ public final class LiveSystemContext: SystemContext {
 
     public var frontmostBundleID: String? { NSWorkspace.shared.frontmostApplication?.bundleIdentifier }
     public var uptime: TimeInterval { ProcessInfo.processInfo.systemUptime }
-    public func playFeedbackSound() { NSSound(named: "Tink")?.play() }
 }
 
 extension AppDependencies {
