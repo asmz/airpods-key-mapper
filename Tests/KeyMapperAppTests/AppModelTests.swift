@@ -50,7 +50,7 @@ import KeyMapperCore
     }
 
     @Test func doubleAndTriplePressesUseTheirOwnKeys() {
-        var settings = Settings(doublePressAction: cmdD)
+        var settings = Settings(doublePressAction: cmdD, multiPressEnabled: true)
         settings.setAppAction(.rightArrow, bundleID: meet, gesture: .triple)
         let h = Harness(settings: settings)
         h.system.frontmostBundleID = meet
@@ -63,8 +63,17 @@ import KeyMapperCore
         #expect(presses.map(\.input) == ["Triple press (previousTrack)", "Double press (nextTrack)"])
     }
 
+    @Test func multiPressOffTreatsEveryPressAsSingle() {
+        let h = Harness(settings: Settings(doublePressAction: cmdD))
+        h.model.start()
+        h.nowPlaying.commandHandler?("nextTrack")
+        #expect(h.keySender.sent == [.rightArrow])
+        let presses = h.model.logger.entries.filter { $0.kind == .remote }
+        #expect(presses.map(\.input) == ["Single press (nextTrack)"])
+    }
+
     @Test func unassignedDoublePressSendsNothing() {
-        let h = Harness()
+        let h = Harness(settings: Settings(multiPressEnabled: true))
         h.model.start()
         h.nowPlaying.commandHandler?("nextTrack")
         #expect(h.keySender.sent.isEmpty)
@@ -185,6 +194,14 @@ import KeyMapperCore
         // Assigning an equal value does not save again.
         h.model.settings.feedbackSound = false
         #expect(h.store.saveCount == 1)
+    }
+
+    @Test func multiPressSettingKeepsAudioActive() {
+        let h = Harness(settings: Settings(multiPressEnabled: true))
+        h.model.start()
+        #expect(h.nowPlaying.keepsAudioActive)
+        h.model.settings.multiPressEnabled = false
+        #expect(!h.nowPlaying.keepsAudioActive)
     }
 
     @Test func launchAtLoginChanges() {

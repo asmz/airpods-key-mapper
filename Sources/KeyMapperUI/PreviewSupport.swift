@@ -9,6 +9,7 @@ import KeyMapperCore
 private final class PreviewNowPlaying: NowPlayingService {
     var commandHandler: ((String) -> Void)?
     var isActive = true
+    var keepsAudioActive = false
     func activate() throws {}
     func reacquire() throws {}
     func deactivate() {}
@@ -103,10 +104,11 @@ extension AppModel {
 }
 
 extension Settings {
-    /// Default keys plus two apps, one of which also has a key for a triple press.
+    /// Default keys with double and triple presses on, plus two apps, one of which also has a key for a triple press.
     static var previewSample: Settings {
         var settings = Settings(action: KeyCombo(keyCode: 0x2E, modifiers: KeyCombo.maskCommand | KeyCombo.maskShift | KeyCombo.maskAlternate, label: "m"),
-                                doublePressAction: KeyCombo(keyCode: 0x31, label: " "))
+                                doublePressAction: KeyCombo(keyCode: 0x31, label: " "),
+                                multiPressEnabled: true)
         settings.setAppAction(KeyCombo(keyCode: 0x02, modifiers: KeyCombo.maskCommand, label: "d"),
                               bundleID: "com.apple.Safari")
         settings.setAppAction(KeyCombo(keyCode: 0x0E, modifiers: KeyCombo.maskCommand | KeyCombo.maskShift, label: "e"),

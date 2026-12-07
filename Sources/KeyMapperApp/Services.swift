@@ -10,6 +10,8 @@ public protocol NowPlayingService: AnyObject {
     /// Called for a play/pause command (a single AirPods press), with the command name.
     var commandHandler: ((String) -> Void)? { get set }
     var isActive: Bool { get }
+    /// Whether to keep streaming silence to the AirPods, which they need to send double and triple presses.
+    var keepsAudioActive: Bool { get set }
     func activate() throws
     /// Takes Now Playing back after another player has taken it.
     func reacquire() throws

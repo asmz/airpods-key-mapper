@@ -40,7 +40,7 @@ While the app is running, AirPods presses are converted to keys. Quit the app to
 
 Open "Settings…" from the menu bar icon.
 
-1. Click "Record" next to "Default" and press the key to send for a single press. The rows below "Default" are for double and triple presses.
+1. Click "Record" next to "Default" and press the key to send for a single press. The rows below "Default" are for double and triple presses, which work after you turn on "Use double and triple presses".
 2. Under "Per-app keys", click "+" and choose an app to send different keys while that app is frontmost. Click › next to an app to set its double and triple presses. Presses without a key use the default.
 3. "Open Log…" shows recent presses and the keys that were sent.
 
@@ -59,7 +59,9 @@ Install Google Meet as an app with Chrome's "Install page as app", so that it ca
 
 AirPods presses are not keyboard events, so key remappers do not see them. macOS sends them as media commands (play/pause, next track, previous track) to the app that is currently "Now Playing".
 
-The app therefore makes itself the Now Playing app and converts these commands into the assigned keys. Apart from a moment of silence when it starts, it plays no audio, but it reports a "playing" state, because AirPods send double and triple presses as next and previous track only while something is playing. The media keys on the keyboard and the Now Playing controls in Control Center are converted in the same way.
+The app therefore makes itself the Now Playing app and converts these commands into the assigned keys. To become Now Playing, it plays a moment of silence when it starts. The media keys on the keyboard and the Now Playing controls in Control Center are converted in the same way.
+
+AirPods send double and triple presses as next and previous track only while audio is streaming to them. Otherwise every press arrives as play. With "Use double and triple presses" turned on, the app keeps playing silence to the AirPods while they are the output device and the display is on.
 
 ### During calls
 
@@ -71,6 +73,7 @@ The app watches the system log for the gesture and its result, and sends the ass
 
 - If another player (such as Music or Spotify) starts playing, it takes over Now Playing and receives the presses until you choose "Take Back AirPods Control" from the menu. macOS does not tell apps when this happens.
 - Double and triple presses do not work during calls.
+- With double and triple presses turned on, the AirPods use more battery, because silence keeps streaming to them while the display is on.
 - Press and hold is not available. AirPods use it for noise control or Siri, so it does not reach the app.
 - The chime that plays when the recording app rejects the mute gesture (for example in Google Meet or WorkAdventure) cannot be suppressed.
 - In-call detection relies on system log messages, which a macOS update may change.

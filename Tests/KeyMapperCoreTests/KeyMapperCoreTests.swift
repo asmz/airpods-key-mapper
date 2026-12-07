@@ -41,8 +41,6 @@ import Foundation
         #expect(PressGesture(remoteCommand: "nextTrack") == .double)
         #expect(PressGesture(remoteCommand: "previousTrack") == .triple)
         #expect(PressGesture(remoteCommand: "skipForward") == nil)
-        #expect(PressGesture.single.worksDuringCalls)
-        #expect(!PressGesture.double.worksDuringCalls)
     }
 
     @Test func appRuleWorksEvenWhenDefaultIsNone() {
@@ -82,10 +80,11 @@ import Foundation
         #expect(s.doublePressAction == nil)
         #expect(s.triplePressAction == nil)
         #expect(s.appRules == [AppKeyRule(bundleID: "com.google.Chrome")])
+        #expect(!s.multiPressEnabled)
     }
 
     @Test func roundTripsMultiPressKeys() throws {
-        var s = Settings(doublePressAction: .rightArrow, triplePressAction: KeyCombo(keyCode: 0x7B))
+        var s = Settings(doublePressAction: .rightArrow, triplePressAction: KeyCombo(keyCode: 0x7B), multiPressEnabled: true)
         s.setAppAction(KeyCombo(keyCode: 0x02, modifiers: KeyCombo.maskCommand), bundleID: "com.google.Chrome", gesture: .double)
         let decoded = try JSONDecoder().decode(Settings.self, from: JSONEncoder().encode(s))
         #expect(decoded == s)
