@@ -1,7 +1,7 @@
 // Generates the glyph layer of the app icon (Resources/AppIcon.icon/Assets/keycap.png):
 // the menu bar icon's keycap design in white on a transparent 1024 x 1024 canvas.
 //
-//   swift scripts/make-icon.swift [output.png]
+//   swift scripts/build-icon.swift [output.png]
 //
 // The background gradient, glass and shadow are defined in Resources/AppIcon.icon/icon.json
 // (Icon Composer format), and scripts/build-app.sh compiles the icon with actool.

@@ -8,7 +8,7 @@ run = "swift build"
 description = "Run unit tests"
 run = "swift test"
 
-[tasks.app]
+[tasks."build:app"]
 description = "Build build/AirPodsKeyMapper.app (ad-hoc signed unless SIGN_IDENTITY is set)"
 run = "scripts/build-app.sh"
 
@@ -16,23 +16,13 @@ run = "scripts/build-app.sh"
 description = "Print the app version"
 run = "scripts/version.sh"
 
-[tasks."version:set"]
-description = "Set the app version (e.g. 1.2.0 or v1.2.0)"
-usage = 'arg "<version>" help="MAJOR.MINOR.PATCH, optionally with a leading v"'
-run = 'scripts/version.sh set {{usage.version}}'
-
-[tasks."version:bump"]
-description = "Increment the app version"
-usage = 'arg "<part>" help="Which part to increment" { choices "patch" "minor" "major" }'
-run = 'scripts/version.sh bump {{usage.part}}'
-
-[tasks.icon]
+[tasks."build:icon"]
 description = "Regenerate the app icon's glyph layer (Resources/AppIcon.icon/Assets/keycap.png)"
-run = "swift scripts/make-icon.swift"
+run = "swift scripts/build-icon.swift"
 
 [tasks.start]
 description = "Build the app and launch it"
-depends = ["app"]
+depends = ["build:app"]
 run = [
   "pkill -x AirPodsKeyMapper || true",
   "open build/AirPodsKeyMapper.app",
@@ -40,7 +30,7 @@ run = [
 
 [tasks.install-app]
 description = "Copy the app to /Applications and launch it (use this copy with Launch at login)"
-depends = ["app"]
+depends = ["build:app"]
 run = [
   "pkill -x AirPodsKeyMapper || true",
   "rm -rf /Applications/AirPodsKeyMapper.app",
@@ -53,9 +43,14 @@ description = "Build a signed, notarized app zip for distribution (needs SIGN_ID
 depends = ["test"]
 run = "scripts/release.sh"
 
+[tasks."release:branch"]
+description = "Create a release/X.Y.Z branch from main with the new version committed (push it and open a pull request yourself)"
+usage = 'arg "<version>" help="patch, minor, major, or MAJOR.MINOR.PATCH"'
+run = 'scripts/release-branch.sh {{usage.version}}'
+
 [tasks."release:tag"]
 description = "Tag main with the app version (vX.Y.Z) and push it, which publishes a release on GitHub"
-run = "scripts/tag-release.sh"
+run = "scripts/release-tag.sh"
 
 [tasks.log]
 description = "Follow the app log (OSLog)"
