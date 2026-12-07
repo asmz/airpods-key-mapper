@@ -1,5 +1,8 @@
-# Runs the unit tests and builds the app for pull requests.
-# Pull requests from release/* branches only bump the version, so the job is skipped for them.
+# Runs the unit tests and builds the app for pull requests that change the code or the build.
+# Pull requests from release/* branches only bump the version, so the tests are skipped for them.
+#
+# The tests are skipped by a job condition rather than by `on.pull_request.paths`, so that a
+# required "test" check still passes when nothing relevant changed.
 name: Test
 
 on:
@@ -13,9 +16,33 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  test:
-    # Skipped (rather than not triggered) so that a required "test" check still passes.
+  changes:
     if: ${{ !startsWith(github.head_ref, 'release/') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check whether the code or the build changed
+        id: diff
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          CHANGED="$(git diff --name-only "$BASE_SHA" HEAD)"
+          echo "$CHANGED"
+          if printf '%s\n' "$CHANGED" | grep -E '^(Sources/|Tests/|Resources/|Package\.(swift|resolved)$|scripts/build-app\.sh$|\.github/workflows/test\.yml$)' >/dev/null; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "code=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  test:
+    needs: changes
+    if: ${{ needs.changes.outputs.code == 'true' }}
     runs-on: macos-26
     timeout-minutes: 30
     steps:
