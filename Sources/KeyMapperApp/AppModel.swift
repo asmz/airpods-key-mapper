@@ -31,6 +31,7 @@ public final class AppModel {
     /// Another player can still take over later; macOS does not report that.
     public private(set) var nowPlayingActive = false
     /// Whether in-call presses are being watched (another app is recording).
+    /// While this is true, double and triple presses do not reach this app.
     public private(set) var muteGestureCapturing = false
     public var lastError: String?
 
@@ -58,9 +59,12 @@ public final class AppModel {
         guard !started else { return }
         started = true
 
-        dependencies.nowPlaying.commandHandler = { [unowned self] name in self.handlePress(name: name) }
+        dependencies.nowPlaying.commandHandler = { [unowned self] name in
+            guard let gesture = PressGesture(remoteCommand: name) else { return }
+            self.handlePress(name: name, gesture: gesture)
+        }
         dependencies.inCallPresses.gestureHandler = { [unowned self] in
-            self.handlePress(name: "muteGesture (in call)")
+            self.handlePress(name: "muteGesture (in call)", gesture: .single)
         }
         dependencies.inCallPresses.infoHandler = { [unowned self] message in
             self.logger.info(message)
@@ -150,13 +154,14 @@ public final class AppModel {
 
     // MARK: - Presses
 
-    /// Handles an AirPods press (a play/pause remote command or an in-call mute gesture).
-    private func handlePress(name: String) {
+    /// Handles an AirPods press (a remote command or an in-call mute gesture).
+    private func handlePress(name: String, gesture: PressGesture) {
         let front = dependencies.system.frontmostBundleID
-        var entry = LogEntry(date: Date(), kind: .remote, input: name, frontApp: front ?? "")
+        var entry = LogEntry(date: Date(), kind: .remote, input: "\(gesture.label) (\(name))", frontApp: front ?? "")
         defer { logger.append(entry) }
 
-        switch pressDecider.decide(at: dependencies.system.uptime, frontmostBundleID: front, settings: settings) {
+        switch pressDecider.decide(at: dependencies.system.uptime, gesture: gesture,
+                                   frontmostBundleID: front, settings: settings) {
         case .ignoredDuplicate:
             entry.result = String(localized: "Ignored (duplicate)")
         case .nothingAssigned:

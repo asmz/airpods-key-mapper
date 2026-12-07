@@ -14,7 +14,7 @@ import KeyMapperCore
         #expect(h.keySender.sent == [.rightArrow])
         let entry = h.model.logger.entries.first
         #expect(entry?.kind == .remote)
-        #expect(entry?.input == "togglePlayPause")
+        #expect(entry?.input == "Single press (togglePlayPause)")
         #expect(entry?.result == "Sent →")
     }
 
@@ -46,7 +46,37 @@ import KeyMapperCore
         h.model.start()
         h.inCall.gestureHandler?()
         #expect(h.keySender.sent == [.rightArrow])
-        #expect(h.model.logger.entries.first?.input == "muteGesture (in call)")
+        #expect(h.model.logger.entries.first?.input == "Single press (muteGesture (in call))")
+    }
+
+    @Test func doubleAndTriplePressesUseTheirOwnKeys() {
+        var settings = Settings(doublePressAction: cmdD)
+        settings.setAppAction(.rightArrow, bundleID: meet, gesture: .triple)
+        let h = Harness(settings: settings)
+        h.system.frontmostBundleID = meet
+        h.model.start()
+        h.nowPlaying.commandHandler?("nextTrack")
+        h.system.uptime += 0.5
+        h.nowPlaying.commandHandler?("previousTrack")
+        #expect(h.keySender.sent == [cmdD, .rightArrow])
+        let presses = h.model.logger.entries.filter { $0.kind == .remote }
+        #expect(presses.map(\.input) == ["Triple press (previousTrack)", "Double press (nextTrack)"])
+    }
+
+    @Test func unassignedDoublePressSendsNothing() {
+        let h = Harness()
+        h.model.start()
+        h.nowPlaying.commandHandler?("nextTrack")
+        #expect(h.keySender.sent.isEmpty)
+        #expect(h.model.logger.entries.first?.result == "Nothing sent (no key assigned)")
+    }
+
+    @Test func unknownRemoteCommandIsIgnored() {
+        let h = Harness()
+        h.model.start()
+        h.nowPlaying.commandHandler?("skipForward")
+        #expect(h.keySender.sent.isEmpty)
+        #expect(!h.model.logger.entries.contains { $0.kind == .remote })
     }
 
     @Test func nothingIsSentWithoutAKey() {

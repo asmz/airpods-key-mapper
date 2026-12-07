@@ -7,8 +7,8 @@ import SwiftUI
 struct SettingsView: View {
     /// What is being recorded.
     private enum RecordTarget: Equatable {
-        case defaultKey
-        case app(String)
+        case defaultKey(PressGesture)
+        case app(String, PressGesture)
     }
 
     @Bindable var model: AppModel
@@ -20,23 +20,30 @@ struct SettingsView: View {
     @State private var showAddSheet = false
     @State private var language = AppLanguage.current
     @State private var showRestartAlert = false
+    @State private var defaultExpanded = true
+    @State private var expandedApps: Set<String> = []
+
+    /// Double and triple presses do not reach this app while another app is recording.
+    private var inCall: Bool { model.muteGestureCapturing }
 
     var body: some View {
         Form {
             Section("Key to send when AirPods are pressed") {
-                HStack {
-                    Text("Default").frame(width: 170, alignment: .leading)
-                    keyLabel(for: .defaultKey, combo: model.settings.action, placeholder: nil)
-                    Spacer()
-                    recorder(for: .defaultKey)
-                    Button("Clear") { model.settings.action = nil }
+                defaultRows
+                VStack(alignment: .leading, spacing: 4) {
+                    if inCall {
+                        Text("In a call: double and triple presses are unavailable now.")
+                            .foregroundStyle(.orange)
+                    }
+                    Text("The Default row is for single presses. Double and triple presses do not work during calls, when a double press acts as “end call”.")
+                        .foregroundStyle(.secondary)
                 }
-                Text("When set to None, nothing is sent.")
-                    .font(.caption).foregroundStyle(.secondary)
+                .font(.caption)
+                .fixedSize(horizontal: false, vertical: true)
             }
 
             Section("Per-app keys") {
-                Text("While an app listed here is frontmost, its key is sent instead of the default.")
+                Text("While a listed app is frontmost, its keys are sent instead of the default ones. Click › to set double and triple presses.")
                     .font(.caption).foregroundStyle(.secondary)
                 appRuleList
             }
@@ -94,6 +101,47 @@ struct SettingsView: View {
         .frame(minWidth: 600, minHeight: 400)
     }
 
+    // MARK: - Default keys
+
+    /// The Default row (single press), with the double and triple press rows below it.
+    @ViewBuilder
+    private var defaultRows: some View {
+        HStack {
+            DisclosureChevron(isExpanded: $defaultExpanded)
+            Text("Default")
+            Spacer()
+            keyLabel(for: .defaultKey(.single), combo: model.settings.action, placeholder: nil)
+            recorder(for: .defaultKey(.single))
+            Button("Clear") { model.settings.action = nil }
+        }
+        if defaultExpanded {
+            ForEach([PressGesture.double, .triple], id: \.self) { gesture in
+                HStack {
+                    multiPressLabel(gesture)
+                    Spacer()
+                    keyLabel(for: .defaultKey(gesture), combo: model.settings.action(for: gesture), placeholder: nil)
+                        .opacity(inCall ? 0.5 : 1)
+                    recorder(for: .defaultKey(gesture))
+                    Button("Clear") { model.settings.setAction(nil, for: gesture) }
+                }
+                .padding(.leading, DisclosureChevron.indent)
+            }
+        }
+    }
+
+    /// "Double press · Not available in calls", greyed out during a call.
+    private func multiPressLabel(_ gesture: PressGesture) -> some View {
+        HStack(spacing: 4) {
+            Text(gesture.label)
+            Text(inCall ? "· Unavailable now (in a call)" : "· Not available in calls")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .opacity(inCall ? 0.5 : 1)
+    }
+
+    // MARK: - Shared row parts
+
     /// Shows an assigned key. `placeholder` is shown when no key is set; if nil, "None" is shown.
     private func keyLabel(for target: RecordTarget, combo: KeyCombo?, placeholder: String?) -> some View {
         Group {
@@ -114,11 +162,13 @@ struct SettingsView: View {
             set: { recording = $0 ? target : nil }
         )) { combo in
             switch target {
-            case .defaultKey: model.settings.action = combo
-            case .app(let bundleID): model.settings.setAppAction(combo, bundleID: bundleID)
+            case .defaultKey(let gesture): model.settings.setAction(combo, for: gesture)
+            case .app(let bundleID, let gesture): model.settings.setAppAction(combo, bundleID: bundleID, gesture: gesture)
             }
         }
     }
+
+    // MARK: - Per-app keys
 
     /// Per-app keys as a list with add (+) and remove (−) buttons below it.
     private var appRuleList: some View {
@@ -129,7 +179,7 @@ struct SettingsView: View {
                     .frame(maxWidth: .infinity, minHeight: 44)
             } else {
                 ForEach(model.settings.appRules) { rule in
-                    appRuleRow(rule)
+                    appRuleRows(rule)
                     if rule.bundleID != model.settings.appRules.last?.bundleID { Divider() }
                 }
             }
@@ -142,6 +192,7 @@ struct SettingsView: View {
                 Divider().frame(height: 14)
                 Button {
                     model.settings.appRules.removeAll { $0.bundleID == selectedRule }
+                    if let selectedRule { expandedApps.remove(selectedRule) }
                     selectedRule = nil
                 } label: {
                     Image(systemName: "minus").frame(width: 24, height: 20)
@@ -158,18 +209,40 @@ struct SettingsView: View {
         .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color(nsColor: .separatorColor)))
     }
 
-    private func appRuleRow(_ rule: AppKeyRule) -> some View {
-        HStack {
-            Image(nsImage: AppCatalog.icon(forBundleID: rule.bundleID, size: 24))
-            VStack(alignment: .leading) {
-                Text(appName(for: rule.bundleID) ?? rule.bundleID)
-                Text(rule.bundleID).font(.caption).foregroundStyle(.secondary)
-                    .lineLimit(1).truncationMode(.middle)
+    /// An app row (single press) and, when expanded, its double and triple press rows.
+    private func appRuleRows(_ rule: AppKeyRule) -> some View {
+        let expanded = Binding(
+            get: { expandedApps.contains(rule.bundleID) },
+            set: { if $0 { expandedApps.insert(rule.bundleID) } else { expandedApps.remove(rule.bundleID) } }
+        )
+        return VStack(spacing: 0) {
+            HStack {
+                DisclosureChevron(isExpanded: expanded)
+                Image(nsImage: AppCatalog.icon(forBundleID: rule.bundleID, size: 24))
+                VStack(alignment: .leading) {
+                    HStack(spacing: 6) {
+                        Text(appName(for: rule.bundleID) ?? rule.bundleID)
+                        if !expanded.wrappedValue, rule.hasMultiPressActions {
+                            multiPressBadge(rule)
+                        }
+                    }
+                    Text(rule.bundleID).font(.caption).foregroundStyle(.secondary)
+                        .lineLimit(1).truncationMode(.middle)
+                }
+                Spacer()
+                appKeyControls(rule, gesture: .single)
             }
-            Spacer()
-            keyLabel(for: .app(rule.bundleID), combo: rule.action,
-                     placeholder: String(localized: "Default (\(KeyComboFormatter.displayString(model.settings.action)))"))
-            recorder(for: .app(rule.bundleID))
+            if expanded.wrappedValue {
+                ForEach([PressGesture.double, .triple], id: \.self) { gesture in
+                    HStack {
+                        multiPressLabel(gesture)
+                        Spacer()
+                        appKeyControls(rule, gesture: gesture)
+                    }
+                    .padding(.leading, DisclosureChevron.indent + 32)
+                    .padding(.top, 6)
+                }
+            }
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 6)
@@ -178,8 +251,56 @@ struct SettingsView: View {
         .onTapGesture { selectedRule = rule.bundleID }
     }
 
+    /// The key, Record and Clear for one gesture of an app. Without a key, the app uses the default key for the gesture.
+    private func appKeyControls(_ rule: AppKeyRule, gesture: PressGesture) -> some View {
+        let fallback = KeyComboFormatter.displayString(model.settings.action(for: gesture))
+        let target = RecordTarget.app(rule.bundleID, gesture)
+        return HStack {
+            keyLabel(for: target, combo: rule.action(for: gesture),
+                     placeholder: String(localized: "Default (\(fallback))"))
+                .opacity(!gesture.worksDuringCalls && inCall ? 0.5 : 1)
+            recorder(for: target)
+            Button("Clear") { model.settings.setAppAction(nil, bundleID: rule.bundleID, gesture: gesture) }
+                .disabled(rule.action(for: gesture) == nil)
+        }
+    }
+
+    /// Shown on a collapsed app row when it has keys for double or triple presses.
+    private func multiPressBadge(_ rule: AppKeyRule) -> some View {
+        let count = [rule.doublePressAction, rule.triplePressAction].compactMap { $0 }.count
+        return Text(verbatim: "+\(count)")
+            .font(.caption2.weight(.semibold))
+            .padding(.horizontal, 5)
+            .padding(.vertical, 1)
+            .background(Capsule().fill(Color.secondary.opacity(0.2)))
+            .help("Keys are also set for double or triple presses.")
+    }
+
     private func appName(for bundleID: String) -> String? {
         NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID).map(AppCatalog.displayName(of:))
+    }
+}
+
+/// The › / ⌄ button that shows or hides the double and triple press rows.
+private struct DisclosureChevron: View {
+    /// How far the child rows are indented: the chevron's width plus the row spacing.
+    static let indent: CGFloat = 20
+
+    @Binding var isExpanded: Bool
+
+    var body: some View {
+        Button {
+            withAnimation(.easeInOut(duration: 0.15)) { isExpanded.toggle() }
+        } label: {
+            Image(systemName: "chevron.right")
+                .font(.caption.weight(.semibold))
+                .rotationEffect(.degrees(isExpanded ? 90 : 0))
+                .frame(width: 12, height: 16)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(.secondary)
+        .help(isExpanded ? "Hide double and triple presses" : "Show double and triple presses")
     }
 }
 
@@ -234,6 +355,11 @@ struct KeyRecorderButton: View {
 #if DEBUG
 #Preview("Settings") {
     SettingsView(model: .preview(), openLog: {}, openPermissions: {}, openAbout: {})
+        .frame(width: 600, height: 540)
+}
+
+#Preview("Settings – in a call") {
+    SettingsView(model: .preview(inCall: true), openLog: {}, openPermissions: {}, openAbout: {})
         .frame(width: 600, height: 540)
 }
 
