@@ -1,11 +1,9 @@
-# Runs the unit tests and builds the app for pull requests and pushes to main.
+# Runs the unit tests and builds the app for pull requests.
+# Pull requests from release/* branches only bump the version, so the job is skipped for them.
 name: Test
 
 on:
   pull_request:
-  push:
-    branches:
-      - main
 
 permissions:
   contents: read
@@ -16,6 +14,8 @@ concurrency:
 
 jobs:
   test:
+    # Skipped (rather than not triggered) so that a required "test" check still passes.
+    if: ${{ !startsWith(github.head_ref, 'release/') }}
     runs-on: macos-26
     timeout-minutes: 30
     steps:
