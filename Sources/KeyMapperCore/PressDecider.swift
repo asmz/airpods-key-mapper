@@ -4,7 +4,7 @@ import Foundation
 public enum PressDecision: Equatable, Sendable {
     /// A second press arrived too soon after the previous one (e.g. play followed by togglePlayPause).
     case ignoredDuplicate
-    /// No key is assigned for the frontmost app or as the default.
+    /// No key is assigned for the gesture, for the frontmost app or as the default.
     case nothingAssigned
     case send(KeyCombo)
 }
@@ -20,12 +20,13 @@ public struct PressDecider: Sendable {
     }
 
     /// - Parameter time: a monotonic timestamp in seconds (e.g. system uptime).
-    public mutating func decide(at time: TimeInterval, frontmostBundleID: String?, settings: Settings) -> PressDecision {
+    public mutating func decide(at time: TimeInterval, gesture: PressGesture = .single,
+                                frontmostBundleID: String?, settings: Settings) -> PressDecision {
         if let last = lastPress, time - last < dedupeInterval {
             return .ignoredDuplicate
         }
         lastPress = time
-        guard let combo = settings.resolvedAction(frontmostBundleID: frontmostBundleID) else {
+        guard let combo = settings.resolvedAction(frontmostBundleID: frontmostBundleID, gesture: gesture) else {
             return .nothingAssigned
         }
         return .send(combo)

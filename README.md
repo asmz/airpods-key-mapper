@@ -67,9 +67,10 @@ While the app is running, every AirPods press is converted to a key. Quit the ap
 
 Open "Settings…" from the menu bar icon.
 
-1. Click "Record" next to "Default" and press the key to send. Modifiers are supported; press Esc to cancel. The initial key is `→`.
-2. Under "Per-app keys", click "+" and choose an app to send a different key while that app is frontmost. Apps without a recorded key use the default key.
-3. "Open Log…" shows the latest 100 presses and the keys that were sent.
+1. Click "Record" next to "Default" and press the key to send for a single press. Modifiers are supported; press Esc to cancel. The initial key is `→`.
+2. To use double and triple presses, record keys in the rows below "Default". They cannot be used during calls.
+3. Under "Per-app keys", click "+" and choose an app to send a different key while that app is frontmost. Click › next to an app to set its keys for double and triple presses. For a press without a recorded key, the app uses the default key.
+4. "Open Log…" shows the latest 100 presses and the keys that were sent.
 
 ### Example: Google Meet and WorkAdventure
 
@@ -87,9 +88,9 @@ Open "Settings…" from the menu bar icon.
 ### Normal use
 
 - AirPods presses do not go through CGEventTap (NX_SYSDEFINED events). MediaRemote delivers them directly to the Now Playing app.
-- The app therefore becomes the Now Playing app and receives play/pause commands through `MPRemoteCommandCenter`, then sends the assigned key.
-- To become Now Playing, the app plays silence for 0.5 seconds at launch and then stays in the paused state.
-- The play/pause key on the keyboard is converted in the same way.
+- The app therefore becomes the Now Playing app and receives the commands through `MPRemoteCommandCenter`, then sends the assigned key. AirPods send a single press as play/pause, a double press as next track, and a triple press as previous track.
+- To become Now Playing, the app plays silence for 0.5 seconds at launch. After that it outputs no audio, but keeps reporting the "playing" state. While macOS reports "paused", AirPods send every press as play, so double and triple presses only arrive in the "playing" state.
+- The play/pause, next and previous keys on the keyboard, and the Now Playing buttons in Control Center are converted in the same way.
 
 ### During calls
 
@@ -107,8 +108,9 @@ While another app is using the microphone, an AirPods press is treated as a micr
 ## Limitations
 
 - Starting playback in another player (such as Music or Spotify) takes over Now Playing, and AirPods presses go to that player until you choose "Take Back AirPods Control" from the menu. macOS offers no public way to tell which app is Now Playing, so the app cannot detect this. Presses during calls are not affected.
-- Only single presses are handled. Double and triple presses do nothing while the app is running.
+- Double and triple presses cannot be used during calls. While another app is recording, macOS does not send them to the Now Playing app.
   - During calls, AirPods send a double press as "end call" (HFP `AT+CHUP`).
+- Press and hold is not available. macOS uses it for noise control and Siri.
 - The reject chime that plays when you press AirPods during a Google Meet or WorkAdventure call cannot be suppressed.
 - In-call detection depends on the wording of system log messages. A macOS update that changes them may stop in-call presses from being converted.
 - The app cannot be sandboxed, so it cannot be distributed through the Mac App Store.

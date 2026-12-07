@@ -103,11 +103,15 @@ extension AppModel {
 }
 
 extension Settings {
-    /// A default key plus one per-app key.
+    /// Default keys plus two apps, one of which also has a key for a triple press.
     static var previewSample: Settings {
-        var settings = Settings(action: KeyCombo(keyCode: 0x2E, modifiers: KeyCombo.maskCommand | KeyCombo.maskShift | KeyCombo.maskAlternate, label: "m"))
+        var settings = Settings(action: KeyCombo(keyCode: 0x2E, modifiers: KeyCombo.maskCommand | KeyCombo.maskShift | KeyCombo.maskAlternate, label: "m"),
+                                doublePressAction: KeyCombo(keyCode: 0x31, label: " "))
         settings.setAppAction(KeyCombo(keyCode: 0x02, modifiers: KeyCombo.maskCommand, label: "d"),
                               bundleID: "com.apple.Safari")
+        settings.setAppAction(KeyCombo(keyCode: 0x0E, modifiers: KeyCombo.maskCommand | KeyCombo.maskShift, label: "e"),
+                              bundleID: "com.apple.Safari", gesture: .triple)
+        settings.setAppAction(KeyCombo(keyCode: 0x7B), bundleID: "com.apple.Notes")
         return settings
     }
 }

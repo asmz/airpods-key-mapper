@@ -8,7 +8,9 @@ import MediaPlayer
 /// directly to the Now Playing app, and launches Music.app if there is none. This app therefore
 /// becomes the Now Playing app and receives the remote commands.
 /// Becoming Now Playing requires starting audio output, so the controller plays silence for
-/// 0.5 seconds and then keeps Now Playing in the paused state.
+/// 0.5 seconds. After that no audio is output, but Now Playing keeps reporting "playing":
+/// while macOS reports "paused", AirPods send every press as play, so double and triple presses
+/// (next and previous track) only arrive while it reports "playing".
 @MainActor
 public final class NowPlayingController: NowPlayingService {
     public var commandHandler: ((String) -> Void)?
@@ -20,37 +22,39 @@ public final class NowPlayingController: NowPlayingService {
 
     public init() {}
 
-    /// Becomes Now Playing: plays brief silence, publishes Now Playing info and registers commands. Switches to paused after 0.5 seconds.
+    /// Becomes Now Playing: plays brief silence, publishes Now Playing info and registers commands.
+    /// Stops the silence after 0.5 seconds and keeps reporting "playing".
     public func activate() throws {
         if isActive { return }
         try startSilence()
         registerCommands()
-        setNowPlayingInfo(playing: true)
+        publishPlayingInfo()
         isActive = true
         pauseTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(500))
             guard !Task.isCancelled else { return }
-            self?.enterPaused()
+            self?.stopSilence()
         }
     }
 
-    private func enterPaused() {
+    /// Stops the audio output. Now Playing stays in the "playing" state.
+    private func stopSilence() {
         guard isActive else { return }
         engine?.stop()
         engine = nil
-        setNowPlayingInfo(playing: false)
     }
 
-    private func setNowPlayingInfo(playing: Bool) {
+    /// Publishes Now Playing info in the "playing" state.
+    private func publishPlayingInfo() {
         let center = MPNowPlayingInfoCenter.default()
         center.nowPlayingInfo = [
             MPMediaItemPropertyTitle: "AirPods Key Mapper",
             MPMediaItemPropertyArtist: String(localized: "Converting AirPods presses to keys"),
-            MPNowPlayingInfoPropertyPlaybackRate: playing ? 1.0 : 0.0,
+            MPNowPlayingInfoPropertyPlaybackRate: 1.0,
             MPNowPlayingInfoPropertyElapsedPlaybackTime: 0.0,
             MPNowPlayingInfoPropertyIsLiveStream: true,
         ]
-        center.playbackState = playing ? .playing : .paused
+        center.playbackState = .playing
     }
 
     /// Gives up Now Playing so that other players receive the controls again.
@@ -99,20 +103,26 @@ public final class NowPlayingController: NowPlayingService {
             (center.togglePlayPauseCommand, "togglePlayPause"),
             (center.playCommand, "play"),
             (center.pauseCommand, "pause"),
+            // AirPods send a double press as next track and a triple press as previous track.
+            (center.nextTrackCommand, "nextTrack"),
+            (center.previousTrackCommand, "previousTrack"),
         ]
         for (command, name) in entries {
             command.isEnabled = true
             let token = command.addTarget { [weak self] _ in
                 DispatchQueue.main.async {
-                    MainActor.assumeIsolated { self?.commandHandler?(name) }
+                    MainActor.assumeIsolated {
+                        guard let self else { return }
+                        // Report "playing" again. Right after the audio route changes, AirPods can
+                        // treat the state as paused and send the next press as play.
+                        if self.isActive { self.publishPlayingInfo() }
+                        self.commandHandler?(name)
+                    }
                 }
                 return .success
             }
             targets.append((command, token))
         }
-        // Only single presses (play/pause) are handled.
-        center.nextTrackCommand.isEnabled = false
-        center.previousTrackCommand.isEnabled = false
         center.changePlaybackPositionCommand.isEnabled = false
         center.skipForwardCommand.isEnabled = false
         center.skipBackwardCommand.isEnabled = false

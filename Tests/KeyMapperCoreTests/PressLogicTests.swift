@@ -34,6 +34,13 @@ import Testing
         #expect(d.decide(at: 10, frontmostBundleID: meet, settings: s) == .send(cmdD))
     }
 
+    @Test func usesTheKeyForTheGesture() {
+        var d = PressDecider()
+        let s = Settings(doublePressAction: cmdD)
+        #expect(d.decide(at: 10, gesture: .double, frontmostBundleID: nil, settings: s) == .send(cmdD))
+        #expect(d.decide(at: 11, gesture: .triple, frontmostBundleID: nil, settings: s) == .nothingAssigned)
+    }
+
     @Test func reportsNothingAssigned() {
         var d = PressDecider()
         #expect(d.decide(at: 10, frontmostBundleID: nil, settings: Settings(action: nil)) == .nothingAssigned)
