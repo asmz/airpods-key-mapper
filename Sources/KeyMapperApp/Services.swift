@@ -70,7 +70,6 @@ public protocol SystemContext: AnyObject {
     var frontmostBundleID: String? { get }
     /// A monotonic timestamp in seconds.
     var uptime: TimeInterval { get }
-    func playFeedbackSound()
 }
 
 /// Everything AppModel talks to outside the process.

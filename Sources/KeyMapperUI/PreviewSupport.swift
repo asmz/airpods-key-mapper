@@ -60,7 +60,6 @@ private final class PreviewLoginItem: LoginItemService {
 private final class PreviewSystem: SystemContext {
     var frontmostBundleID: String? { nil }
     var uptime: TimeInterval { ProcessInfo.processInfo.systemUptime }
-    func playFeedbackSound() {}
 }
 
 extension AppModel {

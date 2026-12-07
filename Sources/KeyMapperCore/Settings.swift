@@ -88,7 +88,6 @@ public struct Settings: Codable, Equatable, Sendable {
     public var doublePressAction: KeyCombo?
     /// The default key for a triple press. nil means nothing is sent.
     public var triplePressAction: KeyCombo?
-    public var feedbackSound: Bool
     /// Whether double and triple presses are used. AirPods send them only while audio is streaming,
     /// so turning this on keeps a silent stream playing to the AirPods.
     public var multiPressEnabled: Bool
@@ -96,11 +95,10 @@ public struct Settings: Codable, Equatable, Sendable {
     public var appRules: [AppKeyRule]
 
     public init(action: KeyCombo? = .rightArrow, doublePressAction: KeyCombo? = nil, triplePressAction: KeyCombo? = nil,
-                feedbackSound: Bool = false, multiPressEnabled: Bool = false, appRules: [AppKeyRule] = []) {
+                multiPressEnabled: Bool = false, appRules: [AppKeyRule] = []) {
         self.action = action
         self.doublePressAction = doublePressAction
         self.triplePressAction = triplePressAction
-        self.feedbackSound = feedbackSound
         self.multiPressEnabled = multiPressEnabled
         self.appRules = appRules
     }
@@ -145,7 +143,7 @@ public struct Settings: Codable, Equatable, Sendable {
         }
     }
 
-    private enum CodingKeys: String, CodingKey { case action, doublePressAction, triplePressAction, feedbackSound, multiPressEnabled, appRules }
+    private enum CodingKeys: String, CodingKey { case action, doublePressAction, triplePressAction, multiPressEnabled, appRules }
 
     // Missing fields fall back to their defaults; unknown fields are ignored.
     public init(from decoder: Decoder) throws {
@@ -154,7 +152,6 @@ public struct Settings: Codable, Equatable, Sendable {
         action = c.contains(.action) ? try c.decodeIfPresent(KeyCombo.self, forKey: .action) : d.action
         doublePressAction = try c.decodeIfPresent(KeyCombo.self, forKey: .doublePressAction)
         triplePressAction = try c.decodeIfPresent(KeyCombo.self, forKey: .triplePressAction)
-        feedbackSound = try c.decodeIfPresent(Bool.self, forKey: .feedbackSound) ?? d.feedbackSound
         multiPressEnabled = try c.decodeIfPresent(Bool.self, forKey: .multiPressEnabled) ?? d.multiPressEnabled
         appRules = try c.decodeIfPresent([AppKeyRule].self, forKey: .appRules) ?? d.appRules
     }
@@ -165,7 +162,6 @@ public struct Settings: Codable, Equatable, Sendable {
         try c.encode(action, forKey: .action)
         try c.encodeIfPresent(doublePressAction, forKey: .doublePressAction)
         try c.encodeIfPresent(triplePressAction, forKey: .triplePressAction)
-        try c.encode(feedbackSound, forKey: .feedbackSound)
         try c.encode(multiPressEnabled, forKey: .multiPressEnabled)
         try c.encode(appRules, forKey: .appRules)
     }

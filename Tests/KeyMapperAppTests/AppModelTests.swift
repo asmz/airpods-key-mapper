@@ -95,17 +95,6 @@ import KeyMapperCore
         #expect(h.keySender.sent.isEmpty)
         #expect(h.model.logger.entries.first?.result == "Nothing sent (no key assigned)")
     }
-
-    @Test func soundPlaysOnlyWhenEnabled() {
-        let h = Harness()
-        h.model.start()
-        h.nowPlaying.press()
-        #expect(h.system.soundsPlayed == 0)
-        h.model.settings.feedbackSound = true
-        h.system.uptime += 1
-        h.nowPlaying.press()
-        #expect(h.system.soundsPlayed == 1)
-    }
 }
 
 @MainActor
@@ -185,14 +174,13 @@ import KeyMapperCore
     }
 
     @Test func settingsAreLoadedAndSavedOnChange() {
-        let h = Harness(settings: Settings(action: nil, feedbackSound: true))
+        let h = Harness(settings: Settings(action: nil))
         #expect(h.model.settings.action == nil)
-        #expect(h.model.settings.feedbackSound)
-        h.model.settings.feedbackSound = false
+        h.model.settings.action = .rightArrow
         #expect(h.store.saveCount == 1)
-        #expect(h.store.stored.feedbackSound == false)
+        #expect(h.store.stored.action == .rightArrow)
         // Assigning an equal value does not save again.
-        h.model.settings.feedbackSound = false
+        h.model.settings.action = .rightArrow
         #expect(h.store.saveCount == 1)
     }
 
