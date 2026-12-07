@@ -40,7 +40,7 @@ public enum PressGesture: String, Codable, CaseIterable, Sendable {
     }
 
     /// Whether the gesture can be used while another app is recording (in a call).
-    /// During calls, a single press becomes the mute gesture and a double press becomes "end call".
+    /// During calls, a single press becomes the mute gesture, and double and triple presses do not reach the Now Playing app.
     public var worksDuringCalls: Bool { self == .single }
 }
 
