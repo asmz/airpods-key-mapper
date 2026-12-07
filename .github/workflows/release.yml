@@ -1,7 +1,7 @@
 # Builds, signs and notarizes the app when a version tag (vX.Y.Z) is pushed, and publishes it as a GitHub release.
 #
 # The tag must match the version in Resources/Info.plist. To release:
-#   mise run version:bump patch   (or version:set X.Y.Z), commit and merge into main
+#   mise run release:branch patch (or minor, major, X.Y.Z), push the branch and merge its pull request into main
 #   mise run release:tag          (tags main with that version and pushes the tag)
 #
 # Repository secrets:
@@ -50,7 +50,7 @@ jobs:
         run: |
           VERSION="$(scripts/version.sh)"
           if [ "${GITHUB_REF_NAME#v}" != "$VERSION" ]; then
-            echo "::error::The tag is ${GITHUB_REF_NAME}, but Resources/Info.plist has version ${VERSION}. Run 'mise run version:set ${GITHUB_REF_NAME#v}', commit and merge it into main, then tag that commit."
+            echo "::error::The tag is ${GITHUB_REF_NAME}, but Resources/Info.plist has version ${VERSION}. Run 'mise run release:branch ${GITHUB_REF_NAME#v}', merge its pull request into main, then tag that commit."
             exit 1
           fi
 

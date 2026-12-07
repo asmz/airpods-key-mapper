@@ -3,7 +3,8 @@
 #
 #   scripts/version.sh                      # print the current version
 #   scripts/version.sh set 1.2.3            # set an explicit version (a leading "v" is allowed, e.g. a git tag)
-#   scripts/version.sh bump patch|minor|major
+#
+# To release a new version, use scripts/release-branch.sh (mise run release:branch).
 #
 # CFBundleShortVersionString and CFBundleVersion are kept identical, so a single version
 # (and the matching vX.Y.Z tag) identifies a release without a separate build number.
@@ -34,17 +35,8 @@ case "${1:-}" in
   set)
     write "${2:?usage: scripts/version.sh set MAJOR.MINOR.PATCH}"
     ;;
-  bump)
-    IFS=. read -r major minor patch <<< "$(current)"
-    case "${2:-}" in
-      major) write "$((major + 1)).0.0" ;;
-      minor) write "$major.$((minor + 1)).0" ;;
-      patch) write "$major.$minor.$((patch + 1))" ;;
-      *) echo "usage: scripts/version.sh bump patch|minor|major" >&2; exit 1 ;;
-    esac
-    ;;
   *)
-    echo "usage: scripts/version.sh [set VERSION | bump patch|minor|major]" >&2
+    echo "usage: scripts/version.sh [set VERSION]" >&2
     exit 1
     ;;
 esac
