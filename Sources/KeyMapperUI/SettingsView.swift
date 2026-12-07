@@ -35,7 +35,7 @@ struct SettingsView: View {
                         Text("In a call: double and triple presses are unavailable now.")
                             .foregroundStyle(.orange)
                     }
-                    Text("The Default row is for single presses. Double and triple presses do not work during calls, when a double press acts as “end call”.")
+                    Text("The Default row is for single presses. Double and triple presses do not work during calls.")
                         .foregroundStyle(.secondary)
                 }
                 .font(.caption)

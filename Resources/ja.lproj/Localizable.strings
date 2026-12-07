@@ -78,7 +78,7 @@
 "Status: %@" = "状態: %@";
 "Suppresses the “AirPods can’t control the microphone” notification that appears each time you press AirPods during a call. Microphone input is opened only during calls, and no audio is recorded or sent." = "通話中に AirPods を押すたびに出る「AirPods でマイクをコントロールできません」という通知を抑えます。通話中だけマイク入力を開きますが、音声は記録・送信しません。";
 "Take Back AirPods Control" = "AirPods の操作を取り戻す";
-"The Default row is for single presses. Double and triple presses do not work during calls, when a double press acts as “end call”." = "「既定」の行は 1 回押し用です。2 回押しと 3 回押しは通話中は使えず、通話中の 2 回押しは「通話を終了」になります。";
+"The Default row is for single presses. Double and triple presses do not work during calls." = "「既定」の行は 1 回押し用です。2 回押しと 3 回押しは通話中は使えません。";
 "The log watcher exited (status %@). Reading the system log requires an admin user." = "ログの監視が終了しました（終了コード %@）。システムログの読み取りには管理者ユーザーが必要です。";
 "The new language is used the next time the app starts." = "選んだ言語は次回の起動から使われます。";
 "Time" = "時刻";
