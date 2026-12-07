@@ -25,13 +25,16 @@ struct SettingsView: View {
 
     /// Double and triple presses do not reach this app while another app is recording.
     private var inCall: Bool { model.muteGestureCapturing }
+    private var multiPressOn: Bool { model.settings.multiPressEnabled }
+    /// Whether double and triple presses can arrive now.
+    private var multiPressUsable: Bool { multiPressOn && !inCall }
 
     var body: some View {
         Form {
             Section("Key to send when AirPods are pressed") {
                 defaultRows
                 VStack(alignment: .leading, spacing: 4) {
-                    if inCall {
+                    if multiPressOn && inCall {
                         Text("In a call: double and triple presses are unavailable now.")
                             .foregroundStyle(.orange)
                     }
@@ -40,6 +43,13 @@ struct SettingsView: View {
                 }
                 .font(.caption)
                 .fixedSize(horizontal: false, vertical: true)
+                VStack(alignment: .leading, spacing: 4) {
+                    Toggle("Use double and triple presses", isOn: $model.settings.multiPressEnabled)
+                    Text("AirPods send double and triple presses only while audio is playing, so the app keeps playing silence to them while the display is on. This uses more AirPods battery.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
 
             Section("Per-app keys") {
@@ -120,7 +130,7 @@ struct SettingsView: View {
                     multiPressLabel(gesture)
                     Spacer()
                     keyLabel(for: .defaultKey(gesture), combo: model.settings.action(for: gesture), placeholder: nil)
-                        .opacity(inCall ? 0.5 : 1)
+                        .opacity(multiPressUsable ? 1 : 0.5)
                     recorder(for: .defaultKey(gesture))
                     Button("Clear") { model.settings.setAction(nil, for: gesture) }
                 }
@@ -129,15 +139,23 @@ struct SettingsView: View {
         }
     }
 
-    /// "Double press · Not available in calls", greyed out during a call.
+    /// "Double press · Not available in calls", greyed out while double and triple presses cannot arrive.
     private func multiPressLabel(_ gesture: PressGesture) -> some View {
         HStack(spacing: 4) {
             Text(gesture.label)
-            Text(inCall ? "· Unavailable now (in a call)" : "· Not available in calls")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            Group {
+                if !multiPressOn {
+                    Text("· Off")
+                } else if inCall {
+                    Text("· Unavailable now (in a call)")
+                } else {
+                    Text("· Not available in calls")
+                }
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
         }
-        .opacity(inCall ? 0.5 : 1)
+        .opacity(multiPressUsable ? 1 : 0.5)
     }
 
     // MARK: - Shared row parts
@@ -258,7 +276,7 @@ struct SettingsView: View {
         return HStack {
             keyLabel(for: target, combo: rule.action(for: gesture),
                      placeholder: String(localized: "Default (\(fallback))"))
-                .opacity(!gesture.worksDuringCalls && inCall ? 0.5 : 1)
+                .opacity(gesture == .single || multiPressUsable ? 1 : 0.5)
             recorder(for: target)
             Button("Clear") { model.settings.setAppAction(nil, bundleID: rule.bundleID, gesture: gesture) }
                 .disabled(rule.action(for: gesture) == nil)
@@ -356,6 +374,12 @@ struct KeyRecorderButton: View {
 #Preview("Settings") {
     SettingsView(model: .preview(), openLog: {}, openPermissions: {}, openAbout: {})
         .frame(width: 600, height: 540)
+}
+
+#Preview("Settings – double and triple presses off") {
+    SettingsView(model: .preview(settings: { var s = Settings.previewSample; s.multiPressEnabled = false; return s }()),
+                 openLog: {}, openPermissions: {}, openAbout: {})
+        .frame(width: 600, height: 600)
 }
 
 #Preview("Settings – in a call") {

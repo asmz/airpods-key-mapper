@@ -5,6 +5,7 @@
 "Add App" = "アプリを追加";
 "AirPods presses: accepting" = "AirPods の操作: 受付中";
 "AirPods presses: not accepting" = "AirPods の操作: 受付停止中";
+"AirPods send double and triple presses only while audio is playing, so the app keeps playing silence to them while the display is on. This uses more AirPods battery." = "AirPods は音声の再生中にしか 2 回押しと 3 回押しを送らないため、画面がオンの間は AirPods に無音を流し続けます。そのぶん AirPods の電池を多く使います。";
 "Allow" = "許可する";
 "Another app is using the microphone. Started watching in-call presses (log watcher: %@, microphone input: %@)." = "他のアプリがマイクを使用中のため、通話中の押下の受信を開始しました（ログ監視: %@、マイク入力: %@）。";
 "Application" = "アプリケーション";
@@ -85,6 +86,7 @@
 "Took back AirPods control." = "AirPods の操作を取り戻しました。";
 "Triple press" = "3 回押し";
 "Type" = "種別";
+"Use double and triple presses" = "2 回押しと 3 回押しを使う";
 "Used to send the assigned key." = "割り当てたキー入力の送出に使います。";
 "While a listed app is frontmost, its keys are sent instead of the default ones. Click › to set double and triple presses." = "登録したアプリが前面にあるときは、既定の代わりにそのキーを送ります。› で 2 回押しと 3 回押しも設定できます。";
 "failed" = "失敗";
@@ -92,4 +94,5 @@
 "on" = "ON";
 "running" = "監視中";
 "· Not available in calls" = "· 通話中は無効";
+"· Off" = "· オフ";
 "· Unavailable now (in a call)" = "· 通話中のため無効";

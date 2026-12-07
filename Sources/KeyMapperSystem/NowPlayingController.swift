@@ -1,4 +1,6 @@
+import AppKit
 import AVFoundation
+import CoreAudio
 import KeyMapperApp
 import MediaPlayer
 
@@ -8,40 +10,57 @@ import MediaPlayer
 /// directly to the Now Playing app, and launches Music.app if there is none. This app therefore
 /// becomes the Now Playing app and receives the remote commands.
 /// Becoming Now Playing requires starting audio output, so the controller plays silence for
-/// 0.5 seconds. After that no audio is output, but Now Playing keeps reporting "playing":
-/// while macOS reports "paused", AirPods send every press as play, so double and triple presses
-/// (next and previous track) only arrive while it reports "playing".
+/// 0.5 seconds and keeps reporting "playing" afterwards.
+///
+/// AirPods send a double or triple press as next or previous track only while audio is streaming
+/// to them; otherwise every press arrives as play. With `keepsAudioActive`, the controller keeps
+/// streaming silence while the default output is a Bluetooth device and the display is on.
 @MainActor
 public final class NowPlayingController: NowPlayingService {
     public var commandHandler: ((String) -> Void)?
 
     public private(set) var isActive = false
+    public var keepsAudioActive = false {
+        didSet { if keepsAudioActive != oldValue { updateSilence() } }
+    }
+
     private var engine: AVAudioEngine?
+    /// True during the brief silence that `activate()` plays to become Now Playing.
+    private var activating = false
     private var pauseTask: Task<Void, Never>?
     private var targets: [(MPRemoteCommand, Any)] = []
+    private var screensAsleep = false
+    private var observers: [(NotificationCenter, NSObjectProtocol)] = []
+    private var outputListener: AudioObjectPropertyListenerBlock?
 
     public init() {}
 
     /// Becomes Now Playing: plays brief silence, publishes Now Playing info and registers commands.
-    /// Stops the silence after 0.5 seconds and keeps reporting "playing".
     public func activate() throws {
         if isActive { return }
         try startSilence()
         registerCommands()
         publishPlayingInfo()
+        startObserving()
         isActive = true
+        activating = true
         pauseTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(500))
-            guard !Task.isCancelled else { return }
-            self?.stopSilence()
+            guard !Task.isCancelled, let self else { return }
+            self.activating = false
+            self.updateSilence()
         }
     }
 
-    /// Stops the audio output. Now Playing stays in the "playing" state.
-    private func stopSilence() {
-        guard isActive else { return }
-        engine?.stop()
-        engine = nil
+    /// Starts or stops the silent stream to match `keepsAudioActive`, the output device and the display.
+    private func updateSilence() {
+        guard isActive, !activating else { return }
+        let wanted = keepsAudioActive && !screensAsleep && Self.defaultOutputIsBluetooth()
+        if wanted, engine == nil {
+            try? startSilence()
+        } else if !wanted, engine != nil {
+            stopSilence()
+        }
     }
 
     /// Publishes Now Playing info in the "playing" state.
@@ -62,12 +81,13 @@ public final class NowPlayingController: NowPlayingService {
         guard isActive else { return }
         pauseTask?.cancel()
         pauseTask = nil
+        activating = false
+        stopObserving()
         unregisterCommands()
         let center = MPNowPlayingInfoCenter.default()
         center.playbackState = .stopped
         center.nowPlayingInfo = nil
-        engine?.stop()
-        engine = nil
+        stopSilence()
         isActive = false
     }
 
@@ -76,6 +96,8 @@ public final class NowPlayingController: NowPlayingService {
         deactivate()
         try activate()
     }
+
+    // MARK: - Silence
 
     private func startSilence() throws {
         let engine = AVAudioEngine()
@@ -87,6 +109,11 @@ public final class NowPlayingController: NowPlayingService {
         self.engine = engine
     }
 
+    private func stopSilence() {
+        engine?.stop()
+        engine = nil
+    }
+
     /// The render block runs on the audio thread, so it must not inherit main-actor isolation.
     private nonisolated static func makeSilenceSource() -> AVAudioSourceNode {
         AVAudioSourceNode { _, _, _, audioBufferList -> OSStatus in
@@ -96,6 +123,87 @@ public final class NowPlayingController: NowPlayingService {
             return noErr
         }
     }
+
+    // MARK: - Display and output device
+
+    private func startObserving() {
+        let workspace = NSWorkspace.shared.notificationCenter
+        let distributed = DistributedNotificationCenter.default()
+        func observe(_ center: NotificationCenter, _ name: Notification.Name, asleep: Bool) {
+            let token = center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.setScreensAsleep(asleep) }
+            }
+            observers.append((center, token))
+        }
+        observe(workspace, NSWorkspace.screensDidSleepNotification, asleep: true)
+        observe(workspace, NSWorkspace.screensDidWakeNotification, asleep: false)
+        observe(workspace, NSWorkspace.sessionDidResignActiveNotification, asleep: true)
+        observe(workspace, NSWorkspace.sessionDidBecomeActiveNotification, asleep: false)
+        observe(distributed, Notification.Name("com.apple.screenIsLocked"), asleep: true)
+        observe(distributed, Notification.Name("com.apple.screenIsUnlocked"), asleep: false)
+
+        // The engine stops when its device's format changes (for example when a call starts).
+        let token = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: nil,
+                                                           queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.outputDeviceChanged() }
+        }
+        observers.append((NotificationCenter.default, token))
+
+        // A new output device needs a new engine, so the stream is restarted on every change.
+        let listener: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
+            MainActor.assumeIsolated { self?.outputDeviceChanged() }
+        }
+        var address = Self.defaultOutputAddress
+        if AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &address, .main, listener) == noErr {
+            outputListener = listener
+        }
+    }
+
+    private func stopObserving() {
+        for (center, token) in observers { center.removeObserver(token) }
+        observers.removeAll()
+        if let outputListener {
+            var address = Self.defaultOutputAddress
+            AudioObjectRemovePropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &address, .main, outputListener)
+        }
+        outputListener = nil
+    }
+
+    private func setScreensAsleep(_ asleep: Bool) {
+        screensAsleep = asleep
+        updateSilence()
+    }
+
+    private func outputDeviceChanged() {
+        guard !activating else { return }
+        stopSilence()
+        updateSilence()
+    }
+
+    private static var defaultOutputAddress: AudioObjectPropertyAddress {
+        AudioObjectPropertyAddress(
+            mSelector: kAudioHardwarePropertyDefaultOutputDevice,
+            mScope: kAudioObjectPropertyScopeGlobal,
+            mElement: kAudioObjectPropertyElementMain
+        )
+    }
+
+    /// Whether the default output device is a Bluetooth device (such as AirPods).
+    static func defaultOutputIsBluetooth() -> Bool {
+        var device = AudioObjectID(kAudioObjectUnknown)
+        var size = UInt32(MemoryLayout<AudioObjectID>.size)
+        var address = defaultOutputAddress
+        guard AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, &size, &device) == noErr else {
+            return false
+        }
+        var transport: UInt32 = 0
+        size = UInt32(MemoryLayout<UInt32>.size)
+        address.mSelector = kAudioDevicePropertyTransportType
+        guard AudioObjectGetPropertyData(device, &address, 0, nil, &size, &transport) == noErr else { return false }
+        return transport == kAudioDeviceTransportTypeBluetooth || transport == kAudioDeviceTransportTypeBluetoothLE
+    }
+
+    // MARK: - Remote commands
 
     private func registerCommands() {
         let center = MPRemoteCommandCenter.shared()
@@ -113,8 +221,7 @@ public final class NowPlayingController: NowPlayingService {
                 DispatchQueue.main.async {
                     MainActor.assumeIsolated {
                         guard let self else { return }
-                        // Report "playing" again. Right after the audio route changes, AirPods can
-                        // treat the state as paused and send the next press as play.
+                        // Report "playing" again, in case another app changed the Now Playing state.
                         if self.isActive { self.publishPlayingInfo() }
                         self.commandHandler?(name)
                     }

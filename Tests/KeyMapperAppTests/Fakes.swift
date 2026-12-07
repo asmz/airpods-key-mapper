@@ -10,6 +10,7 @@ struct TestError: LocalizedError {
 final class FakeNowPlaying: NowPlayingService {
     var commandHandler: ((String) -> Void)?
     var isActive = false
+    var keepsAudioActive = false
     var activateError: Error?
     var reacquireCount = 0
     var deactivateCount = 0

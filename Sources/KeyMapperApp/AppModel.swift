@@ -20,6 +20,7 @@ public final class AppModel {
     public var settings: Settings {
         didSet {
             if settings != oldValue { dependencies.settingsStore.save(settings) }
+            dependencies.nowPlaying.keepsAudioActive = settings.multiPressEnabled
         }
     }
 
@@ -60,7 +61,10 @@ public final class AppModel {
         started = true
 
         dependencies.nowPlaying.commandHandler = { [unowned self] name in
-            guard let gesture = PressGesture(remoteCommand: name) else { return }
+            guard var gesture = PressGesture(remoteCommand: name) else { return }
+            // With double and triple presses off, they still arrive while other audio is streaming
+            // to the AirPods (such as the feedback sound). Treat every press as a single press then.
+            if !self.settings.multiPressEnabled { gesture = .single }
             self.handlePress(name: name, gesture: gesture)
         }
         dependencies.inCallPresses.gestureHandler = { [unowned self] in
@@ -77,6 +81,7 @@ public final class AppModel {
         // Microphone access is optional, so it is not requested at launch (users can grant it from the Permissions window).
 
         refreshLaunchAtLogin()
+        dependencies.nowPlaying.keepsAudioActive = settings.multiPressEnabled
         acquireNowPlaying()
         // In-call presses (`log stream` runs only while another app is recording).
         dependencies.inCallPresses.setEnabled(true)
