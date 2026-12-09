@@ -40,6 +40,8 @@ While the app is running, AirPods presses are converted to keys. Quit the app to
 
 Open "Settings…" from the menu bar icon.
 
+<img src="docs/screenshot.png" alt="Settings window" width="600">
+
 1. Click "Record" next to "Default" and press the key to send for a single press. The rows below "Default" are for double and triple presses, which work after you turn on "Use double and triple presses".
 2. Under "Per-app keys", click "+" and choose an app to send different keys while that app is frontmost. Click › next to an app to set its double and triple presses. Presses without a key use the default.
 3. "Open Log…" shows recent presses and the keys that were sent.
