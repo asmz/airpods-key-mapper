@@ -8,6 +8,7 @@ import KeyMapperCore
 @MainActor
 private final class PreviewNowPlaying: NowPlayingService {
     var commandHandler: ((String) -> Void)?
+    var infoHandler: ((String) -> Void)?
     var isActive = true
     var keepsAudioActive = false
     func activate() throws {}

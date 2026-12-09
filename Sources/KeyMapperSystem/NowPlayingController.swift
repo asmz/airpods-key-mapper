@@ -2,6 +2,7 @@ import AppKit
 import AVFoundation
 import CoreAudio
 import KeyMapperApp
+import KeyMapperCore
 import MediaPlayer
 
 /// Receives AirPods button presses through MediaRemote.
@@ -15,9 +16,14 @@ import MediaPlayer
 /// AirPods send a double or triple press as next or previous track only while audio is streaming
 /// to them; otherwise every press arrives as play. With `keepsAudioActive`, the controller keeps
 /// streaming silence while the default output is a Bluetooth device and the display is on.
+///
+/// The Now Playing app also receives commands from other sources: the media keys and Control Center
+/// (sent by rcd), and macOS itself, which sends pause when an AirPod is taken out of an ear and play
+/// when it is put back. Only commands sent by bluetoothd (AirPods presses) are converted.
 @MainActor
 public final class NowPlayingController: NowPlayingService {
     public var commandHandler: ((String) -> Void)?
+    public var infoHandler: ((String) -> Void)?
 
     public private(set) var isActive = false
     public var keepsAudioActive = false {
@@ -217,13 +223,21 @@ public final class NowPlayingController: NowPlayingService {
         ]
         for (command, name) in entries {
             command.isEnabled = true
-            let token = command.addTarget { [weak self] _ in
+            let token = command.addTarget { [weak self] event in
+                let source = Self.source(of: event)
                 DispatchQueue.main.async {
                     MainActor.assumeIsolated {
                         guard let self else { return }
-                        // Report "playing" again, in case another app changed the Now Playing state.
-                        if self.isActive { self.publishPlayingInfo() }
-                        self.commandHandler?(name)
+                        switch source {
+                        case .airPods:
+                            // Report "playing" again, in case another app changed the Now Playing state.
+                            if self.isActive { self.publishPlayingInfo() }
+                            self.commandHandler?(name)
+                        case .macOS:
+                            self.infoHandler?(String(localized: "Ignored “\(name)” sent by macOS itself (for example when an AirPod is taken out of an ear)."))
+                        case .other(let sender):
+                            self.infoHandler?(String(localized: "Ignored “\(name)” sent by \(sender), not by the AirPods (for example a media key or Control Center)."))
+                        }
                     }
                 }
                 return .success
@@ -233,6 +247,14 @@ public final class NowPlayingController: NowPlayingService {
         center.changePlaybackPositionCommand.isEnabled = false
         center.skipForwardCommand.isEnabled = false
         center.skipBackwardCommand.isEnabled = false
+    }
+
+    /// Where a command came from, read from its options. The options are not public API, so if they
+    /// cannot be read, the command is treated as an AirPods press.
+    private nonisolated static func source(of event: MPRemoteCommandEvent) -> RemoteCommandSource {
+        guard event.responds(to: NSSelectorFromString("mediaRemoteOptions")),
+              let options = event.value(forKey: "mediaRemoteOptions") as? NSDictionary else { return .airPods }
+        return RemoteCommandSource(senderID: options["kMRMediaRemoteOptionSenderID"].map { String(describing: $0) })
     }
 
     private func unregisterCommands() {
