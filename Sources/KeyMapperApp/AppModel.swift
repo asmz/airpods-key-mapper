@@ -67,6 +67,9 @@ public final class AppModel {
             if !self.settings.multiPressEnabled { gesture = .single }
             self.handlePress(name: name, gesture: gesture)
         }
+        dependencies.nowPlaying.infoHandler = { [unowned self] message in
+            self.logger.info(message)
+        }
         dependencies.inCallPresses.gestureHandler = { [unowned self] in
             self.handlePress(name: "muteGesture (in call)", gesture: .single)
         }

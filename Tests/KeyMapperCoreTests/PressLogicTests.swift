@@ -144,3 +144,23 @@ enum SampleLines {
         #expect(InCallOutcome.noResult.sendsKey)
     }
 }
+
+@Suite struct RemoteCommandSourceTests {
+    @Test func bluetoothdIsAnAirPodsPress() {
+        let id = "SenderDevice = <Mac>, SenderBundleIdentifier = <com.apple.bluetoothd>, SenderPID = <417>"
+        #expect(RemoteCommandSource(senderID: id) == .airPods)
+    }
+
+    @Test func otherProcessesAreNotPresses() {
+        let id = "SenderDevice = <Mac>, SenderBundleIdentifier = <com.apple.rcd>, SenderPID = <47089>"
+        #expect(RemoteCommandSource(senderID: id) == .other("com.apple.rcd"))
+    }
+
+    @Test func missingSenderIDIsMacOSItself() {
+        #expect(RemoteCommandSource(senderID: nil) == .macOS)
+    }
+
+    @Test func unrecognizedSenderIDIsTreatedAsAPress() {
+        #expect(RemoteCommandSource(senderID: "something else") == .airPods)
+    }
+}

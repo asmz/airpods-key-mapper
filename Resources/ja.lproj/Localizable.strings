@@ -29,6 +29,8 @@
 "Hide double and triple presses" = "2 回押しと 3 回押しを隠す";
 "If a change is not reflected, click Refresh or restart the app." = "許可が反映されないときは「状態を更新」を押すか、アプリを起動し直してください。";
 "Ignored (duplicate)" = "無視（重複）";
+"Ignored “%@” sent by %@, not by the AirPods (for example a media key or Control Center)." = "AirPods ではなく %2$@ が送った「%1$@」を無視しました（メディアキーやコントロールセンターなど）。";
+"Ignored “%@” sent by macOS itself (for example when an AirPod is taken out of an ear)." = "macOS 自体が送った「%@」を無視しました（AirPods を耳から外したときなど）。";
 "In a call: double and triple presses are unavailable now." = "通話中のため、今は 2 回押しと 3 回押しを使えません。";
 "In-call press: no mute result was logged, so the key is sent." = "通話中の押下: ミュート操作の結果がログに出なかったため、キーを送ります。";
 "In-call press: the recording app (such as Zoom) toggled its own mute, so no key is sent." = "通話中の押下: 録音中のアプリ（Zoom など）が自分でミュートを切り替えたため、キーは送りません。";

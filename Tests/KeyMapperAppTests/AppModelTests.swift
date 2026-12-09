@@ -80,6 +80,14 @@ import KeyMapperCore
         #expect(h.model.logger.entries.first?.result == "Nothing sent (no key assigned)")
     }
 
+    @Test func nowPlayingMessagesAreLogged() {
+        let h = Harness()
+        h.model.start()
+        h.nowPlaying.infoHandler?("ignored a command")
+        #expect(h.keySender.sent.isEmpty)
+        #expect(h.model.logger.entries.contains { $0.kind == .info && $0.note == "ignored a command" })
+    }
+
     @Test func unknownRemoteCommandIsIgnored() {
         let h = Harness()
         h.model.start()

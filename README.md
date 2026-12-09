@@ -59,7 +59,7 @@ Install Google Meet as an app with Chrome's "Install page as app", so that it ca
 
 AirPods presses are not keyboard events, so key remappers do not see them. macOS sends them as media commands (play/pause, next track, previous track) to the app that is currently "Now Playing".
 
-The app therefore makes itself the Now Playing app and converts these commands into the assigned keys. To become Now Playing, it plays a moment of silence when it starts. The media keys on the keyboard and the Now Playing controls in Control Center are converted in the same way.
+The app therefore makes itself the Now Playing app and converts these commands into the assigned keys. To become Now Playing, it plays a moment of silence when it starts. The Now Playing app also receives commands from the media keys on the keyboard, from Control Center, and from macOS itself, which pauses playback when an AirPod is taken out of an ear. The app ignores these and converts only AirPods presses.
 
 AirPods send double and triple presses as next and previous track only while audio is streaming to them. Otherwise every press arrives as play. With "Use double and triple presses" turned on, the app keeps playing silence to the AirPods while they are the output device and the display is on.
 

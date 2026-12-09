@@ -9,6 +9,7 @@ struct TestError: LocalizedError {
 @MainActor
 final class FakeNowPlaying: NowPlayingService {
     var commandHandler: ((String) -> Void)?
+    var infoHandler: ((String) -> Void)?
     var isActive = false
     var keepsAudioActive = false
     var activateError: Error?
